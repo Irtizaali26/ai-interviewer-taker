@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 
 @custom-variant dark (&:is(.dark *));
@@ -46,6 +45,32 @@
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/*
+ * SmartPrep domain tokens (see context/ui-tokens.md).
+ * Defined once here — never inline these colors in components.
+ * Plain @theme (non-inline) so sibling --color-* tokens are emitted as
+ * runtime variables and can reference each other. References to shadcn
+ * colors use the raw runtime vars (--primary, --muted), not the inline
+ * --color-* names (which aren't emitted), so dark mode tracks correctly.
+ */
+@theme {
+    /* Score bands — Report Card gauges, per-answer bars */
+    --color-score-strong: oklch(0.72 0.15 150); /* green  — 80–100 */
+    --color-score-good: oklch(0.62 0.13 242);   /* blue   — 60–79 (primary family) */
+    --color-score-weak: oklch(0.72 0.15 65);    /* orange — below 60 */
+    --color-score-track: var(--muted);          /* empty bar track */
+
+    /* Persona identity — badges on setup + live screens */
+    --color-persona-strict: oklch(0.6 0.16 25);    /* red-ish */
+    --color-persona-friendly: oklch(0.7 0.15 150); /* green   */
+    --color-persona-technical: oklch(0.6 0.13 242);/* blue    */
+
+    /* Session status — dashboard + session list */
+    --color-status-completed: var(--color-score-strong);
+    --color-status-progress: var(--primary);
+    --color-status-interrupted: oklch(0.72 0.15 65); /* orange */
 }
 
 :root {

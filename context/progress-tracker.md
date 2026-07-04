@@ -26,7 +26,7 @@ The current priority is the **30% milestone (Phase 1)**. Do not start Phase 2/3 
   - [x] Tailwind v4 wired via Vite; `index.css` theme tokens present
   - [ ] `@/` alias (vite.config.js + jsconfig.json)
   - [ ] shadcn/ui initialised (components.json + base primitives)
-  - [ ] SmartPrep app tokens added to `@theme` (score/persona/status)
+  - [x] SmartPrep app tokens added to `@theme` (score/persona/status); removed broken `@import "shadcn/tailwind.css"`
   - [ ] `lib/utils.js` (cn) + `config/constants.js`
   - [ ] `api/client.js` + Zustand store scaffolds
   - [ ] React Router + Navbar + AppShell + ProtectedRoute + Landing
