@@ -153,3 +153,100 @@
     @apply font-sans;
     }
 }
+
+/*
+ * Decorative + motion utilities shared across pages. Built entirely from
+ * existing tokens (--primary/--border/--background) — no new colors.
+ * Keep additions here so pages don't hand-roll one-off keyframes/gradients.
+ */
+@layer utilities {
+  .bg-radial-glow {
+    background-image: radial-gradient(
+      640px circle at 50% 0%,
+      color-mix(in oklch, var(--primary) 12%, transparent),
+      transparent 70%
+    );
+  }
+
+  /*
+   * Deep-blue "chrome bar" surface for the navbar — built entirely from the
+   * --primary token darkened toward black via color-mix, not a new color.
+   * Deliberately brand-blue rather than the neutral .dark background so it
+   * reads as "our blue, just deep" instead of generic dark-mode gray/black.
+   */
+  .bg-nav-glass {
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklch, var(--primary) 88%, black 12%),
+      color-mix(in oklch, var(--primary) 62%, black 38%)
+    );
+  }
+
+  .bg-grid-fade {
+    background-image:
+      linear-gradient(to bottom, transparent, var(--background) 85%),
+      linear-gradient(to right, var(--border) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+    background-size: 100% 100%, 40px 40px, 40px 40px;
+    background-position: 0 0, 0 0, 0 0;
+  }
+
+  @keyframes fade-in-up {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .animate-fade-in-up {
+    animation: fade-in-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes ring-pulse {
+    0% {
+      transform: scale(1);
+      opacity: 0.45;
+    }
+    100% {
+      transform: scale(1.85);
+      opacity: 0;
+    }
+  }
+  .animate-ring-pulse {
+    animation: ring-pulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  @keyframes shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
+    }
+  }
+
+  @keyframes eq-bounce {
+    0%,
+    100% {
+      transform: scaleY(0.35);
+    }
+    50% {
+      transform: scaleY(1);
+    }
+  }
+  .animate-eq {
+    animation: eq-bounce 1s ease-in-out infinite;
+    transform-origin: bottom;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up,
+  .animate-ring-pulse,
+  .animate-eq {
+    animation: none !important;
+  }
+}

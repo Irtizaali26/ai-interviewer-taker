@@ -17,4 +17,4 @@ If you are developing a production application, we recommend using TypeScript wi
 
 
 ==
-mongodb+srv://irtiza1126_db_user:Irtiza.ali123@cluster0.m4vmvrh.mongodb.net/?appName=Cluster0
+mongodb+srv://irtiza1126_db_user:Irtizaali123@cluster0.m4vmvrh.mongodb.net/?appName=Cluster0

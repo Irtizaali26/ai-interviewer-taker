@@ -44,7 +44,7 @@ Read in this exact order before any implementation:
 - **Backend layering is one-directional:** `routes → controllers → services → models`. Controllers never import models directly; models hold no business logic.
 - **Every API response is the envelope** `{ success, data?, error? }`. Every async controller is wrapped so errors reach the central error middleware.
 - **Scope every user query to `req.user.id`.** Never return another user's data.
-- **Secrets are backend-only.** Only `VITE_`-prefixed, non-secret values ever reach the browser. The VAPI *private* key and `OPENAI_API_KEY` never leave the backend.
+- **Secrets are backend-only.** Only `VITE_`-prefixed, non-secret values ever reach the browser. The VAPI *private* key and `GEMINI_API_KEY` never leave the backend.
 - **Never use hardcoded hex/oklch values or raw Tailwind color classes.** Use the semantic tokens from `ui-tokens.md`. The single brand accent is `--primary` (blue). Font is Inter — never a system fallback.
 - **Enums live once** in `constants/` (backend) and `config/constants.js` (frontend) — never inline string literals.
 - **Update `progress-tracker.md` and `ui-registry.md` after every feature.**

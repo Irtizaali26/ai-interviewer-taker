@@ -290,7 +290,7 @@ Collections mirror the SDD ER diagram. All `_id`s are Mongo ObjectIds; foreign k
 | Field | Type | Notes |
 | ----- | ---- | ----- |
 | user | ObjectId → User | required, indexed |
-| type | String | enum: `hr` \| `python` \| `system_design` \| `web_development` |
+| type | String | enum: `hr` \| `python` \| `system_design` \| `web_development` \| `database` |
 | persona | String | enum: `strict` \| `friendly` \| `technical` |
 | status | String | enum: `created` \| `in_progress` \| `completed` \| `interrupted`; default `created` |
 | vapiCallId | String | id returned by VAPI for the call |
