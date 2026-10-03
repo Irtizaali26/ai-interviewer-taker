@@ -1,5 +1,6 @@
 // Analytics & scoring (Module 5, FR-7/FR-8). Turns a finished session's
-// transcript into a ReportCard. Primary engine: the Python model service
+// transcript into a ReportCard. The transcript is first segmented into clean
+// question/answer pairs (segmentation.service), then scored. Primary engine: the Python model service
 // (NLTK keyword coverage, TF-IDF relevance, fluency, and — for the Database
 // subject — the fine-tuned FLAN-T5 grade). Fallback: the built-in JS scorer.
 
@@ -8,6 +9,7 @@ import { InterviewSession, ReportCard, Transcript } from "../models/index.js";
 import { SESSION_STATUS } from "../constants/index.js";
 import { ApiError } from "../utils/ApiError.js";
 import * as subjectModel from "./subjectModel.service.js";
+import { segmentTranscript } from "./segmentation.service.js";
 import { scoreSession as fallbackScore } from "../utils/textScoring.js";
 
 const TERMINAL = [SESSION_STATUS.COMPLETED, SESSION_STATUS.INTERRUPTED];
@@ -15,7 +17,7 @@ const TERMINAL = [SESSION_STATUS.COMPLETED, SESSION_STATUS.INTERRUPTED];
 // Prevents two concurrent requests from scoring the same session twice.
 const inFlight = new Map();
 
-const toReportDoc = (sessionId, result) => ({
+const toReportDoc = (sessionId, result, segmentation) => ({
   session: sessionId,
   relevanceScore: result.relevanceScore,
   keywordScore: result.keywordScore,
@@ -39,11 +41,12 @@ const toReportDoc = (sessionId, result) => ({
   strengths: result.strengths ?? [],
   engine: result.engine ?? "model-service",
   modelUsed: Boolean(result.modelUsed),
+  segmentation,
 });
 
 /**
  * Score a session and upsert its ReportCard. Returns null when there is
- * nothing to score (no transcript).
+ * nothing to score (no transcript, or no question that was actually asked).
  */
 export const generateReport = async (sessionId) => {
   const key = String(sessionId);
@@ -55,23 +58,35 @@ export const generateReport = async (sessionId) => {
     const transcript = await Transcript.find({ session: session._id }).sort({ order: 1 });
     if (!transcript.length) return null;
 
-    const items = transcript.map((t) => ({
-      question: t.question,
-      answer: t.answerText ?? "",
-      ...(t.durationSec ? { duration_sec: t.durationSec } : {}),
+    // Fold follow-ups into their question and drop greetings, goodbyes and
+    // filler, so only real questions are scored.
+    const plan = session.questionPlan.map((q) => (typeof q.toObject === "function" ? q.toObject() : q));
+    const previous = await ReportCard.findOne({ session: session._id }).select("segmentation").lean();
+    const { items: pairs, segmentation } = await segmentTranscript({
+      type: session.type,
+      transcript,
+      plan,
+      previous: previous?.segmentation,
+    });
+    if (!pairs.length) return null;
+
+    const items = pairs.map((p) => ({
+      question: p.question,
+      answer: p.answer,
+      ...(p.durationSec ? { duration_sec: p.durationSec } : {}),
     }));
 
     const result =
       (await subjectModel.scoreTranscript({
         subject: session.type,
         items,
-        candidateIds: session.questionPlan.map((q) => q.questionId).filter(Boolean),
+        candidateIds: plan.map((q) => q.questionId).filter(Boolean),
       })) ??
       fallbackScore(
         items.map((i) => ({ question: i.question, answer: i.answer, durationSec: i.duration_sec })),
       );
 
-    return ReportCard.findOneAndUpdate({ session: session._id }, toReportDoc(session._id, result), {
+    return ReportCard.findOneAndUpdate({ session: session._id }, toReportDoc(session._id, result, segmentation), {
       upsert: true,
       new: true,
       setDefaultsOnInsert: true,

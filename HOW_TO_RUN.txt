@@ -1,0 +1,63 @@
+SMARTPREP - HOW TO RUN
+======================
+
+ONE-TIME SETUP
+--------------
+1. Install: Node.js, Python 3.10+, MongoDB (must be running).
+2. Install dependencies:
+     cd smartprep-model-service    && pip install -r requirements.txt
+     cd interview-buddy-backend    && npm install
+     cd interview-buddy-frontend   && npm install
+3. Check the env files:
+     interview-buddy-backend/.env   -> MONGODB_URI, JWT_SECRET, VAPI_PRIVATE_KEY,
+                                       GEMINI_API_KEY, GOOGLE_*/GITHUB_* (login)
+     interview-buddy-frontend/.env  -> VITE_API_URL, VITE_VAPI_PUBLIC_KEY
+4. Model files must be in: smart_prep_Model/  (model.safetensors, config, tokenizer)
+
+START (3 terminals, in this order; all paths inside the "project" folder)
+-------------------------------------------------------------------------
+Terminal 1 - Model service:
+     cd smartprep-model-service
+     python -m uvicorn app.main:app --port 8000
+     
+Terminal 2 - Backend:
+     cd interview-buddy-backend
+     npm run dev
+
+Terminal 3 - Frontend:
+     cd interview-buddy-frontend
+     npm run dev
+
+Open: http://localhost:5173
+
+TEST THE MODEL INTEGRATION
+--------------------------
+1. Open http://localhost:5000/api/health
+   Expect: db "connected", modelService status "up", model "loaded", questionBank 1793.
+2. Log in -> choose "Database (DBMS)" -> pick persona + difficulty -> Start Interview.
+   The page should list 5 database topics (planned by the model service).
+3. Begin Interview, answer by voice, then End Interview.
+4. Open the report. Expect the "Fine-tuned model used" badge and a
+   "Fine-tuned model grade: x/10" line per question.
+   If it says "Basic scorer", the model service was not running: start it and click Re-score.
+5. Coding panel (bottom of the interview page): submit code, badge should say "Gemini review".
+6. The report should list only the interview's real questions (Database: the planned
+   questions that were asked). Follow-ups are merged into their question; greetings,
+   goodbyes and "can you repeat" are not scored.
+
+Backend unit tests (transcript cleaning):
+     cd interview-buddy-backend
+     npm test
+
+TROUBLESHOOTING
+---------------
+Port already in use (e.g. error 10048): an old process is running.
+     netstat -ano | findstr :8000
+     taskkill /PID <number> /F
+   (use :5000 for the backend, :5173 for the frontend)
+
+Google login "redirect_uri_mismatch": add this to the Google Cloud OAuth client's
+   Authorized redirect URIs:  http://localhost:5000/api/auth/google/callback
+GitHub OAuth callback URL:     http://localhost:5000/api/auth/github/callback
+
+Changed a .env file? Restart that server.

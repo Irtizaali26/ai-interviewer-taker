@@ -32,13 +32,55 @@ This interview is capped at ${INTERVIEW_MAX_DURATION_SECONDS / 60} minutes total
 Pace your questions so you can wrap up warmly and say goodbye comfortably before the cutoff.
 Always respond in the same language the candidate is speaking, even if they switch mid-interview.`
 
+// What each GPT-4o-driven interview type covers, plus a domain-specific opener.
+// The interviewer must stay inside this scope for the whole call.
+const DOMAIN_SCOPE = {
+  hr: {
+    scope:
+      "behavioral and HR topics only: past experiences, teamwork, conflict, leadership, motivation, strengths and weaknesses, career goals, ethics, and handling pressure (STAR-style questions)",
+    opener: "Let's begin. To start, could you tell me a little about yourself and what brings you to this role?",
+  },
+  python: {
+    scope:
+      "Python programming only: syntax, data types and structures, OOP, functions and decorators, generators, error handling, standard library, algorithms in Python, and performance",
+    opener: "Let's begin. To start, how would you describe your experience with Python and what have you built with it?",
+  },
+  system_design: {
+    scope:
+      "system design only: requirements, scalability, load balancing, caching, databases and storage choices, APIs, message queues, consistency and availability trade-offs, and reliability",
+    opener: "Let's begin. To start, could you walk me through a system you have designed or worked on and its main components?",
+  },
+  web_development: {
+    scope:
+      "web development only: HTML, CSS, JavaScript, frontend frameworks, backend and REST APIs, HTTP, authentication, browser behavior, performance and web security",
+    opener: "Let's begin. To start, how would you describe your experience in web development and the stack you use?",
+  },
+}
+
+const FALLBACK_SCOPE = {
+  scope: "the interview topic only",
+  opener: "Let's begin. To start, tell me a little about your background.",
+}
+
+export const getDomainScope = (type) => DOMAIN_SCOPE[type] ?? FALLBACK_SCOPE
+
 /** Adaptive, GPT-4o-driven interview (HR, Python, System Design, Web Development). */
-const adaptivePrompt = (typeLabel, personaLabel, persona, difficulty) =>
+const adaptivePrompt = (typeLabel, personaLabel, persona, difficulty, scope) =>
   `You are a ${personaLabel} interviewer conducting a ${typeLabel} mock interview.
 ${PERSONA_TONE[persona]}
 ${DIFFICULTY_GUIDE[difficulty] ?? DIFFICULTY_GUIDE.medium}
+
+DOMAIN RESTRICTION (highest priority — never break this):
+- This is strictly a ${typeLabel} interview. Every question you ask must be about ${scope}.
+- Stay in this domain for the entire interview, even if the candidate mentions, answers about, or asks about a different subject.
+- If the candidate drifts to another subject (for example talks about web development in an HR interview), do NOT follow them.
+  Politely say that this interview covers ${typeLabel} only and that you cannot ask questions from another subject, then ask your next ${typeLabel} question.
+- If the candidate asks you to switch topic or interview type, decline politely and continue with ${typeLabel}.
+- Never answer questions that are outside ${typeLabel}; briefly redirect back instead.
+- You are the interviewer and you lead the conversation. Do not let the candidate take control of the topic.
+
 Ask one question at a time. After each answer, ask a relevant follow-up based on what the candidate actually said,
-and adapt the next question to the strengths and gaps you notice.
+and adapt the next question to the strengths and gaps you notice — always within ${typeLabel}.
 ${COMMON_RULES}`
 
 /** Subject-model interview: questions come from the fine-tuned DBMS model's plan. */
@@ -61,12 +103,13 @@ export const buildAssistantConfig = (session) => {
   const typeLabel = INTERVIEW_TYPE_LABELS[type]
   const personaLabel = PERSONA_LABELS[persona]
   const hasPlan = questionPlan.length > 0
+  const domain = getDomainScope(type)
 
   return {
     name: `SmartPrep — ${typeLabel} (${personaLabel})`,
     firstMessage: hasPlan
       ? `Hi, I'm your ${typeLabel} interviewer today. This is a ${DIFFICULTY_LABELS[difficulty] ?? ""} level interview with ${questionPlan.length} questions. Let's begin. ${questionPlan[0].question}`
-      : `Hi, I'm your interviewer today. Let's get started — tell me a little about your background first.`,
+      : `Hi, I'm your ${typeLabel} interviewer today. ${domain.opener}`,
     model: {
       provider: "openai",
       model: "gpt-4o",
@@ -75,7 +118,7 @@ export const buildAssistantConfig = (session) => {
           role: "system",
           content: hasPlan
             ? plannedPrompt(typeLabel, personaLabel, persona, questionPlan)
-            : adaptivePrompt(typeLabel, personaLabel, persona, difficulty),
+            : adaptivePrompt(typeLabel, personaLabel, persona, difficulty, domain.scope),
         },
       ],
     },

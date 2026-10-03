@@ -10,6 +10,22 @@ export const INTERVIEW_TYPES = {
   DATABASE: "database",
 };
 
+// Human-readable names, used in LLM prompts. Mirrors the frontend's INTERVIEW_TYPE_LABELS.
+export const INTERVIEW_TYPE_LABELS = {
+  [INTERVIEW_TYPES.HR]: "HR / Behavioral",
+  [INTERVIEW_TYPES.PYTHON]: "Python",
+  [INTERVIEW_TYPES.SYSTEM_DESIGN]: "System Design",
+  [INTERVIEW_TYPES.WEB_DEVELOPMENT]: "Web Development",
+  [INTERVIEW_TYPES.DATABASE]: "Database (DBMS)",
+};
+
+// How a transcript was split into scorable question/answer pairs before scoring.
+export const SEGMENTATION_METHODS = {
+  GEMINI: "gemini", // Gemini labelled the turns (validated by code)
+  PLAN_MARKERS: "plan-markers", // code fallback: turns matched to the planned questions
+  RULES: "rules", // code fallback for interviews without a question plan
+};
+
 // Interview types whose questions + scoring are routed to the fine-tuned
 // subject model (FLAN-T5 on the FastAPI model service) instead of GPT-4o.
 export const SUBJECT_MODEL_TYPES = [INTERVIEW_TYPES.DATABASE];

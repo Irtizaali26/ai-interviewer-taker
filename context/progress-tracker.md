@@ -8,8 +8,10 @@ The current priority is the **30% milestone (Phase 1)**. Do not start Phase 2/3 
 
 ## Current Status
 
-**Phase:** Phase 2 — 60% Milestone (code complete, awaiting live verification)
-**60% update (2026-09-30):** Features 10–14 built — Database (DBMS) subject routed to the FastAPI model service (fine-tuned FLAN-T5 + LoRA, 1,793-question bank), scoring engine, Report Card, Dashboard v1, coding workspace, difficulty levels. See `USER_GUIDE.md` §9–10. **Blocker:** the supplied LoRA adapter is untrained (all `lora_B` = 0) — retrain with `smartprep-model-service/training/train_flan_t5_dbms.ipynb`.
+**Phase:** Phase 2 — 60% Milestone (complete; live voice interview verified by the user)
+**60% update (2026-09-30):** Features 10–14 built — Database (DBMS) subject routed to the FastAPI model service (fine-tuned FLAN-T5, 1,793-question bank), scoring engine, Report Card, Dashboard v1, coding workspace, difficulty levels. See `USER_GUIDE.md` §9–10.
+**Update (2026-10-01):** the old LoRA blocker is resolved — the service now loads the user's merged fine-tuned FLAN-T5 from `smart_prep_Model/` (plain `AutoModelForSeq2SeqLM`). Code review moved from OpenAI to Gemini Flash.
+**Update (2026-10-03):** transcript segmentation added before scoring (see Feature 13b) — follow-ups, greetings, goodbyes and filler no longer become scored "questions".
 
 **Previous phase:** Phase 1 — 30% Milestone
 **Last completed:** Feature 08 — Interview Session API (get / transcript / end), fully verified end-to-end via curl.
@@ -104,6 +106,7 @@ The current priority is the **30% milestone (Phase 1)**. Do not start Phase 2/3 
 - [x] 11 Subject model + FastAPI routing — **subject is Database (DBMS), not Web Development** (user decision). `smartprep-model-service/` (FastAPI): `/questions`, `/score`, `/generate`, `/health`; FLAN-T5 Base + LoRA loaded in a background thread with version-tolerant LoraConfig; routing via `SUBJECT_MODEL_TYPES` in `interview.service`; graceful fallback (GPT-4o questions, JS scorer). Adapter load verified on a FLAN-T5-Base-shaped model (144 LoRA tensors attach). **Supplied adapter is untrained (lora_B all zero) — retrain with the notebook.**
 - [x] 12 Live Coding Workspace — `CodingPanel` (textarea editor, 4 languages), `POST /api/interviews/:id/code`, Gemini review when `GEMINI_API_KEY` set else offline structural check; `CodeSubmission` gained `question/score/reviewer`.
 - [x] 13 Analytics & Scoring Engine — Python: NLTK-stemmed keyword coverage, TF-IDF relevance vs ideal answer, fluency (wpm from transcript timestamps + filler words + length), model grade blend; `scoring.service` generates the ReportCard in the background on `end` and on demand via `GET /api/reports/:id`.
+- [x] 13b Transcript segmentation (scoring fix) — `segmentation.service` splits the saved transcript into clean question/answer pairs before scoring. Gemini (`gemini.service`, fixed `responseSchema`, temperature 0, model fallback chain, one repair retry) labels turns **by number only**; `utils/transcriptSegmentation.js` validates the labels strictly and rebuilds every pair from the original text. Planned (DBMS) interviews pass the plan + planned follow-ups as context and score exactly the planned questions that were asked, in bank wording; open interviews pass the domain scope. Fallbacks: plan markers (DBMS) / rules (others). Labels are stored on `ReportCard.segmentation` and reused on re-score (same transcript hash → same result). Unit tests: `npm test` in the backend (11 tests). Verified live: 11-entry DBMS transcript → 5 questions, HR 7 entries → 3, re-score identical, Gemini-off fallback, browser flow 16/16.
 - [x] 14 Report Card UI (gauge, bars, per-question breakdown with reference answer, weak areas/strengths, re-score) + Dashboard v1 (real stats, per-subject progress, recent sessions) + `GET /api/interviews` list.
 - Verified: model service + scoring (DBMS test split: 100% question match, r=0.95 vs dataset scores), backend services with model service up/down, validation/auth, frontend lint + build, headless render of Setup/Interview/Report/Dashboard (desktop + mobile, no console errors). **Not verified:** MongoDB round-trip, live VAPI call, trained-model outputs (no MongoDB/mic/HF access in the build environment) — run the checklist in `USER_GUIDE.md` §9.
 
@@ -127,7 +130,9 @@ The current priority is the **30% milestone (Phase 1)**. Do not start Phase 2/3 
 - State via **Zustand**; all HTTP through a dedicated **`src/api/`** service layer (axios); UI via **Tailwind v4 + shadcn/ui** using semantic tokens from the existing `index.css` (blue primary + Inter).
 - Flutter mobile app is deferred to Phase 3 / optional — not built during the web-first phases.
 
-- **60%: fine-tuned subject is Database (DBMS)** (user request), served by `smartprep-model-service` (FastAPI). The SRS still says OOP — update the docs or add OOP later via `SUBJECT_MODEL_TYPES`.
+- **60%: fine-tuned subject is Database (DBMS)** (user request), served by `smartprep-model-service` (FastAPI). "OOP" in the SRS/SDD was a misprint (user has updated the SRS).
+- **Questions for DBMS come from the curated dataset bank; the fine-tuned model grades answers** (`QUESTION_SOURCE=bank`). Model-written questions are possible (`QUESTION_SOURCE=model`) but have no reference answer to grade against.
+- **Transcript segmentation:** Gemini returns turn numbers only — never text — so it cannot reword what the candidate said; code is the source of truth and the fallback. Only planned questions that were actually asked are scored (an interrupted interview is not penalised for questions it never reached).
 - **Model service is optional at runtime**: every call from the backend is failure-tolerant (null → fallback), so the app never breaks when it is down.
 - **Prompt format for the fine-tuned model lives in `smartprep-model-service/prompts.json`** and must match the training notebook.
 

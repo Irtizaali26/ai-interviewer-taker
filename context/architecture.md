@@ -132,9 +132,12 @@ interview-buddy-backend/
     ├── services/                  → business logic; the only layer that touches models + 3rd-party APIs
     │   ├── auth.service.js
     │   ├── profile.service.js
-    │   ├── interview.service.js
-    │   ├── vapi.service.js        → VAPI server-side calls (session config, transcript fetch)
-    │   └── scoring.service.js     → (later) calls Python analytics / Web Dev model
+    │   ├── interview.service.js   → sessions; routes DBMS question planning to the model service
+    │   ├── subjectModel.service.js→ HTTP client for the FastAPI model service (fine-tuned FLAN-T5 + scoring)
+    │   ├── gemini.service.js      → shared Gemini client (JSON schema output, model fallback chain)
+    │   ├── segmentation.service.js→ transcript → clean question/answer pairs (Gemini labels + code fallback)
+    │   ├── scoring.service.js     → segment → score (model service, JS fallback) → ReportCard
+    │   └── code.service.js        → coding workspace review (Gemini, offline fallback)
     │
     ├── middleware/
     │   ├── auth.middleware.js     → verify JWT, attach req.user
@@ -146,7 +149,10 @@ interview-buddy-backend/
     ├── utils/
     │   ├── asyncHandler.js        → wraps async controllers, forwards errors to error middleware
     │   ├── ApiError.js            → typed error with statusCode
-    │   └── token.js               → sign/verify JWT helpers
+    │   ├── token.js               → sign/verify JWT helpers
+    │   ├── textScoring.js         → built-in fallback scorer + text helpers
+    │   ├── segmentationPrompt.js  → segmentation prompt + response schema (pure)
+    │   └── transcriptSegmentation.js → turn rebuild, label validation, pair assembly, code fallbacks (pure)
     └── constants/
         └── index.js               → enums: INTERVIEW_TYPES, PERSONAS, SESSION_STATUS, ROLES
 ```
@@ -259,7 +265,10 @@ interview.service.getNextQuestion(transcript, domain, difficulty):
 
 ### Scoring → Report Card (later phase)
 ```
-Session ends  →  scoring.service parses transcript
+Session ends  →  segmentation.service splits the transcript into question/answer pairs
+                 (Gemini labels turn numbers → code validates → pairs rebuilt from original text;
+                  fallback: plan markers for DBMS, rules for open interviews)
+        →  scoring.service sends the pairs to the model service
         →  keywordScore  (NLTK frequency vs domain corpus)
         →  relevanceScore (cosine similarity: answer embedding vs ideal-answer benchmark)
         →  fluencyScore   (speech-rate + filler-word frequency)

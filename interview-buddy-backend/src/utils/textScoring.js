@@ -12,10 +12,10 @@ const STOPWORDS = new Set(
 const FILLERS = ["um", "uh", "umm", "uhh", "erm", "hmm", "like", "basically", "actually", "literally"];
 
 const clip = (n) => Math.round(Math.max(0, Math.min(100, n)));
-const tokens = (text) => (text || "").toLowerCase().match(/[a-z0-9]+/g) || [];
+export const tokens = (text) => (text || "").toLowerCase().match(/[a-z0-9]+/g) || [];
 // Crude suffix stripping so "indexes"/"indexing"/"index" match.
 const stem = (w) => w.replace(/(ing|ed|es|s)$/, "");
-const contentStems = (text) => tokens(text).filter((w) => !STOPWORDS.has(w)).map(stem);
+export const contentStems = (text) => tokens(text).filter((w) => !STOPWORDS.has(w)).map(stem);
 
 export const fluencyScore = (answer, durationSec) => {
   const words = tokens(answer);
