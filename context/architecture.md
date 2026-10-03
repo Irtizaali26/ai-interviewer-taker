@@ -136,7 +136,8 @@ interview-buddy-backend/
     │   ├── subjectModel.service.js→ HTTP client for the FastAPI model service (fine-tuned FLAN-T5 + scoring)
     │   ├── gemini.service.js      → shared Gemini client (JSON schema output, model fallback chain)
     │   ├── segmentation.service.js→ transcript → clean question/answer pairs (Gemini labels + code fallback)
-    │   ├── scoring.service.js     → segment → score (model service, JS fallback) → ReportCard
+    │   ├── answerGrading.service.js→ Gemini grading for open interview types (relevance, key points, grade)
+    │   ├── scoring.service.js     → segment → score (DBMS: model service; others: Gemini, then model service) → ReportCard
     │   └── code.service.js        → coding workspace review (Gemini, offline fallback)
     │
     ├── middleware/
@@ -151,6 +152,8 @@ interview-buddy-backend/
     │   ├── ApiError.js            → typed error with statusCode
     │   ├── token.js               → sign/verify JWT helpers
     │   ├── textScoring.js         → built-in fallback scorer + text helpers
+    │   ├── interviewDomains.js    → per-type interview scope text shared by LLM prompts
+    │   ├── answerGrading.js       → grading prompt, schema, validation, metric composition (pure)
     │   ├── segmentationPrompt.js  → segmentation prompt + response schema (pure)
     │   └── transcriptSegmentation.js → turn rebuild, label validation, pair assembly, code fallbacks (pure)
     └── constants/
@@ -268,7 +271,9 @@ interview.service.getNextQuestion(transcript, domain, difficulty):
 Session ends  →  segmentation.service splits the transcript into question/answer pairs
                  (Gemini labels turn numbers → code validates → pairs rebuilt from original text;
                   fallback: plan markers for DBMS, rules for open interviews)
-        →  scoring.service sends the pairs to the model service
+        →  scoring.service scores the pairs:
+             Database → model service (fine-tuned grade + NLP metrics)
+             others   → Gemini (key points + relevance + grade → same metrics), else model service rules
         →  keywordScore  (NLTK frequency vs domain corpus)
         →  relevanceScore (cosine similarity: answer embedding vs ideal-answer benchmark)
         →  fluencyScore   (speech-rate + filler-word frequency)

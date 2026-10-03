@@ -80,6 +80,19 @@ export const SCORE_THRESHOLDS = {
   GOOD: 60,
 }
 
+// Which engine scored a report (ReportCard.engine). Mirrors the backend's SCORING_ENGINES.
+export const SCORING_ENGINES = {
+  MODEL_SERVICE: "model-service",
+  GEMINI: "gemini",
+  FALLBACK: "fallback",
+}
+
+export const SCORING_ENGINE_LABELS = {
+  [SCORING_ENGINES.MODEL_SERVICE]: "SmartPrep scoring engine",
+  [SCORING_ENGINES.GEMINI]: "AI-graded (Gemini)",
+  [SCORING_ENGINES.FALLBACK]: "Basic scorer (model service offline)",
+}
+
 export const ROUTES = {
   LANDING: "/",
   LOGIN: "/login",

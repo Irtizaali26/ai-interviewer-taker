@@ -26,6 +26,13 @@ export const SEGMENTATION_METHODS = {
   RULES: "rules", // code fallback for interviews without a question plan
 };
 
+// Which engine produced a ReportCard (ReportCard.engine). Mirrors the frontend's SCORING_ENGINES.
+export const SCORING_ENGINES = {
+  MODEL_SERVICE: "model-service", // Python service: NLP metrics (+ fine-tuned grade for DBMS)
+  GEMINI: "gemini", // Gemini grades relevance + key points (open interview types)
+  FALLBACK: "fallback", // built-in JS scorer (model service offline)
+};
+
 // Interview types whose questions + scoring are routed to the fine-tuned
 // subject model (FLAN-T5 on the FastAPI model service) instead of GPT-4o.
 export const SUBJECT_MODEL_TYPES = [INTERVIEW_TYPES.DATABASE];

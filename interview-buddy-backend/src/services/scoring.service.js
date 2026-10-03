@@ -1,15 +1,19 @@
 // Analytics & scoring (Module 5, FR-7/FR-8). Turns a finished session's
 // transcript into a ReportCard. The transcript is first segmented into clean
-// question/answer pairs (segmentation.service), then scored. Primary engine: the Python model service
-// (NLTK keyword coverage, TF-IDF relevance, fluency, and — for the Database
-// subject — the fine-tuned FLAN-T5 grade). Fallback: the built-in JS scorer.
+// question/answer pairs (segmentation.service), then scored:
+//   - Database (subject-model types): the Python model service — NLTK keyword
+//     coverage, TF-IDF relevance, fluency and the fine-tuned FLAN-T5 grade.
+//   - Open types (HR, Python, ...): Gemini grades relevance + key points
+//     (answerGrading.service); if it can't, the model service's rule metrics.
+// Last resort for both: the built-in JS scorer.
 
 import mongoose from "mongoose";
 import { InterviewSession, ReportCard, Transcript } from "../models/index.js";
-import { SESSION_STATUS } from "../constants/index.js";
+import { SCORING_ENGINES, SESSION_STATUS, SUBJECT_MODEL_TYPES } from "../constants/index.js";
 import { ApiError } from "../utils/ApiError.js";
 import * as subjectModel from "./subjectModel.service.js";
 import { segmentTranscript } from "./segmentation.service.js";
+import { gradeAnswers } from "./answerGrading.service.js";
 import { scoreSession as fallbackScore } from "../utils/textScoring.js";
 
 const TERMINAL = [SESSION_STATUS.COMPLETED, SESSION_STATUS.INTERRUPTED];
@@ -17,7 +21,7 @@ const TERMINAL = [SESSION_STATUS.COMPLETED, SESSION_STATUS.INTERRUPTED];
 // Prevents two concurrent requests from scoring the same session twice.
 const inFlight = new Map();
 
-const toReportDoc = (sessionId, result, segmentation) => ({
+const toReportDoc = (sessionId, result, { segmentation, aiGrading }) => ({
   session: sessionId,
   relevanceScore: result.relevanceScore,
   keywordScore: result.keywordScore,
@@ -32,6 +36,7 @@ const toReportDoc = (sessionId, result, segmentation) => ({
     fluency: p.fluency,
     overall: p.overall,
     modelScore: p.modelScore ?? undefined,
+    aiScore: p.aiScore ?? undefined,
     idealAnswer: p.idealAnswer ?? undefined,
     coveredKeywords: p.coveredKeywords ?? [],
     missingKeywords: p.missingKeywords ?? [],
@@ -39,9 +44,11 @@ const toReportDoc = (sessionId, result, segmentation) => ({
   })),
   weakAreas: result.weakAreas ?? [],
   strengths: result.strengths ?? [],
-  engine: result.engine ?? "model-service",
+  engine: result.engine ?? SCORING_ENGINES.MODEL_SERVICE,
   modelUsed: Boolean(result.modelUsed),
   segmentation,
+  // null clears grades left by an earlier Gemini-graded run.
+  aiGrading: aiGrading ?? null,
 });
 
 /**
@@ -61,7 +68,7 @@ export const generateReport = async (sessionId) => {
     // Fold follow-ups into their question and drop greetings, goodbyes and
     // filler, so only real questions are scored.
     const plan = session.questionPlan.map((q) => (typeof q.toObject === "function" ? q.toObject() : q));
-    const previous = await ReportCard.findOne({ session: session._id }).select("segmentation").lean();
+    const previous = await ReportCard.findOne({ session: session._id }).select("segmentation aiGrading").lean();
     const { items: pairs, segmentation } = await segmentTranscript({
       type: session.type,
       transcript,
@@ -76,7 +83,19 @@ export const generateReport = async (sessionId) => {
       ...(p.durationSec ? { duration_sec: p.durationSec } : {}),
     }));
 
+    // Open interview types have no fine-tuned model: Gemini grades them.
+    // null means Gemini could not, and the model service's rule metrics apply.
+    const graded = SUBJECT_MODEL_TYPES.includes(session.type)
+      ? null
+      : await gradeAnswers({
+          type: session.type,
+          difficulty: session.difficulty,
+          items: pairs,
+          previous: previous?.aiGrading,
+        });
+
     const result =
+      graded?.result ??
       (await subjectModel.scoreTranscript({
         subject: session.type,
         items,
@@ -86,7 +105,8 @@ export const generateReport = async (sessionId) => {
         items.map((i) => ({ question: i.question, answer: i.answer, durationSec: i.duration_sec })),
       );
 
-    return ReportCard.findOneAndUpdate({ session: session._id }, toReportDoc(session._id, result, segmentation), {
+    const doc = toReportDoc(session._id, result, { segmentation, aiGrading: graded?.grading });
+    return ReportCard.findOneAndUpdate({ session: session._id }, doc, {
       upsert: true,
       new: true,
       setDefaultsOnInsert: true,

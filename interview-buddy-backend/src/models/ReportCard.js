@@ -2,7 +2,7 @@
 // Written by scoring.service after the session ends.
 
 import mongoose from "mongoose";
-import { SEGMENTATION_METHODS } from "../constants/index.js";
+import { SCORING_ENGINES, SEGMENTATION_METHODS } from "../constants/index.js";
 
 const perQuestionSchema = new mongoose.Schema(
   {
@@ -15,6 +15,8 @@ const perQuestionSchema = new mongoose.Schema(
     overall: { type: Number, min: 0, max: 100 },
     // Grade from the fine-tuned subject model (0-10), when it was used
     modelScore: { type: Number, min: 0, max: 10 },
+    // Grade from Gemini (0-10) for open interview types, when it was used
+    aiScore: { type: Number, min: 0, max: 10 },
     idealAnswer: { type: String },
     coveredKeywords: { type: [String], default: [] },
     missingKeywords: { type: [String], default: [] },
@@ -36,6 +38,17 @@ const segmentationSchema = new mongoose.Schema(
   { _id: false },
 );
 
+// Gemini's raw grades for open interview types, kept so a re-score of the
+// same answers reuses them instead of grading again.
+const aiGradingSchema = new mongoose.Schema(
+  {
+    model: { type: String },
+    inputHash: { type: String },
+    raw: { type: mongoose.Schema.Types.Mixed },
+  },
+  { _id: false },
+);
+
 const reportCardSchema = new mongoose.Schema(
   {
     session: {
@@ -51,10 +64,12 @@ const reportCardSchema = new mongoose.Schema(
     perQuestion: { type: [perQuestionSchema], default: [] },
     weakAreas: { type: [String], default: [] },
     strengths: { type: [String], default: [] },
-    // "model-service" (Python NLP + fine-tuned model) or "fallback" (built-in JS scorer)
-    engine: { type: String, default: "model-service" },
+    // SCORING_ENGINES: model-service (Python NLP + fine-tuned model), gemini (open
+    // interview types), or fallback (built-in JS scorer)
+    engine: { type: String, default: SCORING_ENGINES.MODEL_SERVICE },
     modelUsed: { type: Boolean, default: false },
     segmentation: { type: segmentationSchema },
+    aiGrading: { type: aiGradingSchema, default: null },
   },
   { timestamps: true },
 );

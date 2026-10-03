@@ -292,12 +292,13 @@ The single axios instance and interceptors live in `src/api/client.js` (full ref
 
 ## Google Gemini (backend)
 
-Used for: coding workspace review (`code.service`) and transcript segmentation (`segmentation.service`). REST via `axios` — **only** through `services/gemini.service.js` (`generateJson`), never called directly elsewhere. Key: `GEMINI_API_KEY`; model: `GEMINI_MODEL` (default `gemini-3.6-flash`).
+Used for: coding workspace review (`code.service`), transcript segmentation (`segmentation.service`) and answer grading for open interview types (`answerGrading.service`). REST via `axios` — **only** through `services/gemini.service.js` (`generateJson`), never called directly elsewhere. Key: `GEMINI_API_KEY`; model: `GEMINI_MODEL` (default `gemini-3.6-flash`).
 
 ### Rules
 - Always pass a `responseSchema` (Gemini's structured output) and parse JSON inside the shared client; temperature 0 (+ `topK: 1`) wherever results must be reproducible.
 - The shared client tries the configured model, then a fallback chain, on 404/429/5xx, timeouts and invalid JSON (Gemini frequently returns 503 "high demand"). It throws `GeminiError`; every caller must have a non-Gemini fallback.
 - Never let Gemini return text that is then scored: segmentation returns turn **numbers** only, and code validates them before use.
+- Gemini never produces a report number directly: grading returns judgments (key points covered, relevance, 0-10 grade) and code computes every metric with the shared formulas.
 
 ## OpenAI GPT-4o (via VAPI only)
 

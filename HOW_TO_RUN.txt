@@ -44,6 +44,9 @@ TEST THE MODEL INTEGRATION
 6. The report should list only the interview's real questions (Database: the planned
    questions that were asked). Follow-ups are merged into their question; greetings,
    goodbyes and "can you repeat" are not scored.
+7. HR / Python / System Design / Web Development reports should show the
+   "AI-graded (Gemini)" badge and an "AI grade: x/10" line per question.
+   (If Gemini is unavailable they fall back to "SmartPrep scoring engine".)
 
 Backend unit tests (transcript cleaning):
      cd interview-buddy-backend

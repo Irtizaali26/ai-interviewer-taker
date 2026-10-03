@@ -25,6 +25,8 @@ import {
   INTERVIEW_TYPE_LABELS,
   PERSONA_LABELS,
   ROUTES,
+  SCORING_ENGINE_LABELS,
+  SCORING_ENGINES,
   interviewRoute,
 } from "@/config/constants"
 
@@ -42,6 +44,8 @@ const EMPTY_STATE = {
 const QuestionCard = ({ item, index }) => {
   const [open, setOpen] = useState(false)
   const band = scoreBand(item.overall ?? 0)
+  const hasDetails =
+    item.coveredKeywords?.length > 0 || item.missingKeywords?.length > 0 || Boolean(item.idealAnswer)
 
   return (
     <Card>
@@ -85,7 +89,14 @@ const QuestionCard = ({ item, index }) => {
           </Badge>
         )}
 
-        {(item.missingKeywords?.length > 0 || item.idealAnswer) && (
+        {typeof item.aiScore === "number" && (
+          <Badge variant="outline" className="w-fit gap-1">
+            <Sparkles className="size-3" aria-hidden="true" />
+            AI grade: {item.aiScore}/10
+          </Badge>
+        )}
+
+        {hasDetails && (
           <div className="flex flex-col gap-2">
             <button
               type="button"
@@ -93,7 +104,7 @@ const QuestionCard = ({ item, index }) => {
               aria-expanded={open}
               className="flex w-fit items-center gap-1 text-sm font-medium text-primary"
             >
-              {open ? "Hide" : "Show"} reference answer & key points
+              {open ? "Hide" : "Show"} {item.idealAnswer ? "reference answer & key points" : "key points"}
               <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden="true" />
             </button>
             {open && (
@@ -251,7 +262,7 @@ const Report = () => {
 
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <Badge variant="outline">
-              {report.engine === "fallback" ? "Basic scorer (model service offline)" : "SmartPrep scoring engine"}
+              {SCORING_ENGINE_LABELS[report.engine] ?? SCORING_ENGINE_LABELS[SCORING_ENGINES.MODEL_SERVICE]}
             </Badge>
             {report.modelUsed && (
               <Badge variant="outline" className="gap-1 text-primary">
