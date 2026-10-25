@@ -142,5 +142,22 @@ export const buildAssistantConfig = (session) => {
       language: "multi",
     },
     maxDurationSeconds: INTERVIEW_MAX_DURATION_SECONDS,
+    // The recording + timestamps are copied by the backend after the call for
+    // session replay. mp3 keeps a 10-minute call to a few MB.
+    artifactPlan: {
+      recordingEnabled: true,
+      recordingFormat: "mp3",
+    },
   }
 }
+
+/**
+ * System message sent to the live interviewer after the coding workspace
+ * reviews a submission, so the feedback is also delivered by voice (FR-6).
+ * @param {{ language: string, question?: string, score?: number, feedback: string }} review
+ */
+export const buildCodeReviewMessage = ({ language, question, score, feedback }) =>
+  `The candidate just submitted ${language} code in the coding workspace${question ? ` for the task: "${question}"` : ""}.
+Automated review${typeof score === "number" ? ` (score ${score}/100)` : ""}: ${feedback}
+In one or two short spoken sentences, acknowledge the submission and mention its main strength or its main issue from the review.
+Do not read the code aloud, do not give the full solution, and do not use symbols. Then continue the interview.`

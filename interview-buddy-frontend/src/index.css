@@ -71,6 +71,18 @@
     --color-status-completed: var(--color-score-strong);
     --color-status-progress: var(--primary);
     --color-status-interrupted: oklch(0.72 0.15 65); /* orange */
+
+    /* Interview-type series — one line/dot colour per type in progress charts */
+    --color-type-hr: oklch(0.62 0.16 25);
+    --color-type-python: oklch(0.6 0.13 242);
+    --color-type-system-design: oklch(0.6 0.15 300);
+    --color-type-web-development: oklch(0.68 0.14 160);
+    --color-type-database: oklch(0.72 0.15 65);
+
+    /* Sub-score series — relevance / keyword / fluency lines in the trend chart */
+    --color-metric-relevance: var(--primary);
+    --color-metric-keyword: oklch(0.68 0.14 160);
+    --color-metric-fluency: oklch(0.72 0.15 65);
 }
 
 :root {
@@ -241,6 +253,48 @@
     animation: eq-bounce 1s ease-in-out infinite;
     transform-origin: bottom;
   }
+}
+
+/*
+ * Syntax highlighting for the coding workspace (Prism tokens). Colours are
+ * existing semantic tokens only, so the editor follows light/dark mode.
+ */
+.code-editor textarea::placeholder {
+  color: var(--muted-foreground);
+}
+.code-editor .token.comment,
+.code-editor .token.prolog,
+.code-editor .token.doctype {
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+.code-editor .token.keyword,
+.code-editor .token.builtin,
+.code-editor .token.important {
+  color: var(--primary);
+  font-weight: 600;
+}
+.code-editor .token.string,
+.code-editor .token.char,
+.code-editor .token.template-string {
+  color: var(--color-score-strong);
+}
+.code-editor .token.number,
+.code-editor .token.boolean,
+.code-editor .token.constant {
+  color: var(--color-score-weak);
+}
+.code-editor .token.function,
+.code-editor .token.class-name {
+  color: var(--color-type-system-design);
+}
+.code-editor .token.operator,
+.code-editor .token.punctuation {
+  color: var(--muted-foreground);
+}
+.code-editor .token.decorator,
+.code-editor .token.annotation {
+  color: var(--color-persona-strict);
 }
 
 @media (prefers-reduced-motion: reduce) {

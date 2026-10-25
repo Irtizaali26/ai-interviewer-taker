@@ -34,3 +34,23 @@ export const PERSONA_TOKEN = {
   [PERSONAS.FRIENDLY]: "text-persona-friendly",
   [PERSONAS.TECHNICAL]: "text-persona-technical",
 }
+
+/**
+ * Chart series colour per interview type (CSS variables from index.css), for
+ * Recharts props that need a colour value rather than a class.
+ */
+export const TYPE_SERIES_COLOR = {
+  [INTERVIEW_TYPES.HR]: "var(--color-type-hr)",
+  [INTERVIEW_TYPES.PYTHON]: "var(--color-type-python)",
+  [INTERVIEW_TYPES.SYSTEM_DESIGN]: "var(--color-type-system-design)",
+  [INTERVIEW_TYPES.WEB_DEVELOPMENT]: "var(--color-type-web-development)",
+  [INTERVIEW_TYPES.DATABASE]: "var(--color-type-database)",
+}
+
+export const TYPE_DOT_BG = {
+  [INTERVIEW_TYPES.HR]: "bg-type-hr",
+  [INTERVIEW_TYPES.PYTHON]: "bg-type-python",
+  [INTERVIEW_TYPES.SYSTEM_DESIGN]: "bg-type-system-design",
+  [INTERVIEW_TYPES.WEB_DEVELOPMENT]: "bg-type-web-development",
+  [INTERVIEW_TYPES.DATABASE]: "bg-type-database",
+}

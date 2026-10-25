@@ -26,7 +26,7 @@ Concise rules for building SmartPrep's UI (React + Vite + Tailwind v4 + shadcn/u
 
 ## Navbar
 
-Three items: **Dashboard · New Interview · Profile**.
+Four items: **Dashboard · New Interview · History · Profile** (History added at the 100% milestone for session history + replay).
 
 - Active item: `text-primary`, `font-medium`, 14px.
 - Inactive item: `text-muted-foreground`, `font-medium`, 14px, `hover:text-foreground`.
@@ -102,6 +102,20 @@ shadcn `<Badge>`, pill shape (`rounded-full`, `px-2 py-0.5`, `text-xs`, `font-me
 - Bottom: Mute + End Interview (`variant="destructive"`) controls.
 - When a coding question triggers, an inline **coding panel** slides in beside the transcript (later phase).
 - Never block the whole screen on a spinner mid-session — show connection state inline.
+
+### Dashboard (progress)
+- Stat tiles row (`grid-cols-2 sm:grid-cols-4 lg:grid-cols-7`), then the score-trend chart card, then a two-column row (progress by subject + weekly activity), "What to practise next", and recent sessions with a "View all" link to History.
+- Charts are Recharts, styled only through `components/dashboard/chartTheme.js` + CSS variables (`var(--primary)`, `--color-type-*`, `--color-metric-*`). Each chart sits in a fixed-height wrapper with `role="img"` + `aria-label`, and has an empty state when there's no data.
+- Filters/toggles on charts use the small pill pattern (`rounded-full border px-2.5 py-1 text-xs`, selected `border-primary bg-primary/10`).
+
+### History
+- Filter groups are pill toggles (same selected/unselected tokens as setup/profile pickers); changing any filter resets to page 1.
+- Destructive actions (delete) use a two-step inline confirm (`ghost` trash icon → `destructive` "Confirm delete" + "Cancel"); no modal.
+
+### Replay
+- One player card (now-speaking panel, segment timeline, controls) above the transcript; transcript bubbles reuse the live-Interview chat style, with the active line `ring-2 ring-primary` and the rest dimmed.
+- Always say whether it's an audio replay or a transcript-only replay and where the timeline came from — never imply exact timings when they're estimated.
+- Keyboard: Space play/pause, ←/→ skip, ignored while focus is in an input or on a button.
 
 ### Report Card
 - A prominent overall score (0–100) with a circular gauge, colored by score band (`ui-tokens.md`).

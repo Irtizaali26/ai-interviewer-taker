@@ -5,19 +5,22 @@ import { Router } from "express";
 
 import * as interviewController from "../controllers/interview.controller.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
-import { validate } from "../middleware/validate.middleware.js";
+import { validate, validateQuery } from "../middleware/validate.middleware.js";
 import {
   createSessionSchema,
   saveTranscriptSchema,
   endSessionSchema,
   codeSubmissionSchema,
+  listSessionsQuerySchema,
 } from "../validators/interview.validator.js";
 
 const router = Router();
 
-router.get("/", requireAuth, interviewController.listSessions);
+router.get("/", requireAuth, validateQuery(listSessionsQuerySchema), interviewController.listSessions);
 router.post("/", requireAuth, validate(createSessionSchema), interviewController.createSession);
 router.get("/:id", requireAuth, interviewController.getSession);
+router.delete("/:id", requireAuth, interviewController.deleteSession);
+router.get("/:id/replay", requireAuth, interviewController.getReplay);
 router.post(
   "/:id/transcript",
   requireAuth,

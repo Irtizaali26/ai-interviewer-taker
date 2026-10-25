@@ -49,6 +49,9 @@ interview-buddy-frontend/
     │   ├── InterviewSetup.jsx     → interview type + persona selection (30%)
     │   ├── Interview.jsx          → live VAPI voice session
     │   ├── Report.jsx             → Report Card
+    │   ├── History.jsx            → all sessions: filters, pagination, delete (100%)
+    │   ├── Replay.jsx             → audio/transcript replay with synced highlighting (100%)
+    │   ├── NotFound.jsx
     │   └── Profile.jsx
     │
     ├── components/
@@ -56,7 +59,10 @@ interview-buddy-frontend/
     │   ├── layout/                → Navbar, Footer, ProtectedRoute, AppShell
     │   ├── auth/                  → LoginForm, RegisterForm, OAuthButtons
     │   ├── interview/             → TypePicker, PersonaPicker, VoiceOrb, LiveTranscript, CodingPanel
-    │   ├── dashboard/             → StatsBar, SessionList, ProgressChart
+    │   ├── dashboard/             → SessionList, ScoreTrendChart, ActivityChart, TypeProgress, FocusAreas, chartTheme.js
+    │   ├── history/               → HistoryRow
+    │   ├── replay/                → ReplayTimeline, ReplayTranscript
+    │   ├── report/                → ScoreGauge, ScoreBar
     │   └── profile/               → ProfileForm
     │
     ├── api/                       → API SERVICE LAYER (clean, isolated) — see "API Layer" below
@@ -64,7 +70,8 @@ interview-buddy-frontend/
     │   ├── auth.api.js            → register, login, oauth, me, logout
     │   ├── profile.api.js         → getProfile, updateProfile
     │   ├── interview.api.js       → createSession, getSession, saveTranscript, endSession
-    │   └── report.api.js          → getReport, listReports
+    │   ├── report.api.js          → getReport, regenerateReport
+    │   └── progress.api.js        → getProgress
     │
     ├── store/                     → Zustand stores (one per domain)
     │   ├── useAuthStore.js        → user, token, login/logout actions
@@ -138,7 +145,11 @@ interview-buddy-backend/
     │   ├── segmentation.service.js→ transcript → clean question/answer pairs (Gemini labels + code fallback)
     │   ├── answerGrading.service.js→ Gemini grading for open interview types (relevance, key points, grade)
     │   ├── scoring.service.js     → segment → score (DBMS: model service; others: Gemini, then model service) → ReportCard
-    │   └── code.service.js        → coding workspace review (Gemini, offline fallback)
+    │   ├── code.service.js        → coding workspace review (Gemini, offline fallback)
+    │   ├── sessionAccess.service.js → findOwnedSession (404 for missing or foreign ids)
+    │   ├── vapi.service.js        → VAPI server API: recording + timestamps after a call (private key)
+    │   ├── replay.service.js      → replay timeline: VAPI capture (retries) / browser timings / estimate
+    │   └── progress.service.js    → loads sessions + reports for the dashboard analytics
     │
     ├── middleware/
     │   ├── auth.middleware.js     → verify JWT, attach req.user
@@ -155,7 +166,9 @@ interview-buddy-backend/
     │   ├── interviewDomains.js    → per-type interview scope text shared by LLM prompts
     │   ├── answerGrading.js       → grading prompt, schema, validation, metric composition (pure)
     │   ├── segmentationPrompt.js  → segmentation prompt + response schema (pure)
-    │   └── transcriptSegmentation.js → turn rebuild, label validation, pair assembly, code fallbacks (pure)
+    │   ├── transcriptSegmentation.js → turn rebuild, label validation, pair assembly, code fallbacks (pure)
+    │   ├── replayTimeline.js      → VAPI messages / browser turns / transcript → replay turns (pure)
+    │   └── progressStats.js       → computeProgress: totals, timeline, per-type, activity, streak (pure)
     └── constants/
         └── index.js               → enums: INTERVIEW_TYPES, PERSONAS, SESSION_STATUS, ROLES
 ```
@@ -283,6 +296,19 @@ Session ends  →  segmentation.service splits the transcript into question/answ
 
 ---
 
+### Progress, History and Replay (100%)
+```
+Dashboard  →  GET /api/progress  →  progress.service (sessions + reports + summed answer time)
+                                 →  utils/progressStats.computeProgress → totals, timeline, byType, activity, weak areas
+History    →  GET /api/interviews?type=&status=&sort=&page=&limit=   (validateQuery)
+           →  DELETE /api/interviews/:id  (cascades transcripts, report, code)
+Call ends  →  POST /:id/transcript { entries, turns, durationSec }  → session.replay (source "client")
+           →  POST /:id/end  → scoring (background) + replay.captureAfterCall (8/20/60 s)
+                             → vapi.service GET /call/:id → session.replay (source "vapi": recording + exact timestamps)
+Replay     →  GET /api/interviews/:id/replay → stored replay, else estimated from Transcript pairs
+           →  useReplayPlayback (audio or virtual clock) + activeTurnIndex → synced highlight
+```
+
 ## MongoDB Schema (Mongoose)
 
 Collections mirror the SDD ER diagram. All `_id`s are Mongo ObjectIds; foreign keys are `ref`-linked ObjectIds. Enums are centralised in `src/constants/`.
@@ -310,6 +336,9 @@ Collections mirror the SDD ER diagram. All `_id`s are Mongo ObjectIds; foreign k
 | vapiCallId | String | id returned by VAPI for the call |
 | startTime | Date | |
 | endTime | Date | |
+| difficulty | String | enum: `easy` \| `medium` \| `hard` |
+| questionPlan | Array | planned DBMS questions (subject model) |
+| replay | Object | `{ source: vapi\|client\|estimated, recordingUrl, durationSec, turns: [{ role, text, startSec, endSec }], capturedAt }` |
 | timestamps | — | |
 
 ### `Transcript`

@@ -1,77 +1,67 @@
-import { useEffect, useMemo, useState } from "react"
+import { useState } from "react"
 import { NavLink } from "react-router-dom"
-import { ArrowRight, CalendarClock, Gauge, Mic, Sparkles } from "lucide-react"
+import {
+  ArrowRight,
+  Award,
+  CalendarClock,
+  Flame,
+  Gauge,
+  History as HistoryIcon,
+  LineChart as LineChartIcon,
+  Mic,
+  Sparkles,
+  Timer,
+  TrendingUp,
+} from "lucide-react"
 
 import { Card, CardHeader, CardTitle, CardDescription, CardAction, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SessionList } from "@/components/dashboard/SessionList"
-import { ScoreBar } from "@/components/report/ScoreBar"
+import { ScoreTrendChart } from "@/components/dashboard/ScoreTrendChart"
+import { ActivityChart } from "@/components/dashboard/ActivityChart"
+import { TypeProgress } from "@/components/dashboard/TypeProgress"
+import { FocusAreas } from "@/components/dashboard/FocusAreas"
+import { cn } from "@/lib/utils"
+import { formatDelta } from "@/lib/format"
+import { useApiResource } from "@/hooks/useApiResource"
 import { useAuthStore } from "@/store/useAuthStore"
 import { listSessions } from "@/api/interview.api"
-import { INTERVIEW_TYPE_LABELS, ROUTES, SESSION_STATUS } from "@/config/constants"
+import { getProgress } from "@/api/progress.api"
+import { ROUTES } from "@/config/constants"
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+const RECENT_COUNT = 5
 
-const computeStats = (sessions) => {
-  const ended = sessions.filter(
-    (s) => s.status === SESSION_STATUS.COMPLETED || s.status === SESSION_STATUS.INTERRUPTED,
-  )
-  const scored = sessions.filter((s) => typeof s.report?.overallScore === "number")
-  const average = scored.length
-    ? Math.round(scored.reduce((sum, s) => sum + s.report.overallScore, 0) / scored.length)
-    : null
-  // Compare against a timestamp captured once per computation (keeps render pure).
-  const weekAgo = new Date().getTime() - WEEK_MS
-  const thisWeek = sessions.filter((s) => new Date(s.createdAt).getTime() >= weekAgo).length
-
-  const byType = {}
-  for (const s of scored) {
-    byType[s.type] ??= []
-    byType[s.type].push(s.report.overallScore)
-  }
-  const perType = Object.entries(byType).map(([type, scores]) => ({
-    type,
-    average: Math.round(scores.reduce((a, b) => a + b, 0) / scores.length),
-    count: scores.length,
-  }))
-
-  return { completed: ended.length, average, thisWeek, perType }
-}
+const buildTiles = (totals) => [
+  { icon: Mic, label: "Sessions", value: totals.sessions },
+  { icon: Gauge, label: "Average score", value: totals.averageScore ?? "—" },
+  { icon: Award, label: "Best score", value: totals.bestScore ?? "—" },
+  {
+    icon: TrendingUp,
+    label: "Improvement",
+    value: typeof totals.improvement === "number" ? formatDelta(totals.improvement) : "—",
+    tone: totals.improvement > 0 ? "text-score-strong" : totals.improvement < 0 ? "text-score-weak" : null,
+    hint: "Latest vs first sessions",
+  },
+  { icon: Flame, label: "Day streak", value: totals.streakDays },
+  { icon: Timer, label: "Minutes practised", value: totals.practiceMinutes },
+  { icon: CalendarClock, label: "This week", value: totals.thisWeek },
+]
 
 const Dashboard = () => {
   const user = useAuthStore((s) => s.user)
   const isProfileComplete = user?.isProfileComplete
   const firstName = user?.name?.split(" ")[0]
 
-  const [sessions, setSessions] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState("")
+  const [attempt, setAttempt] = useState(0)
+  const { data, error, loading } = useApiResource(String(attempt), () =>
+    Promise.all([getProgress(), listSessions({ limit: RECENT_COUNT })]),
+  )
+  const progress = data?.[0] ?? null
+  const recent = data?.[1]?.sessions ?? []
 
-  useEffect(() => {
-    let cancelled = false
-    listSessions()
-      .then(({ sessions: list }) => {
-        if (!cancelled) setSessions(list)
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message)
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const stats = useMemo(() => computeStats(sessions), [sessions])
-
-  const tiles = [
-    { icon: Mic, label: "Sessions completed", value: stats.completed },
-    { icon: Gauge, label: "Average score", value: stats.average ?? "—" },
-    { icon: CalendarClock, label: "This week", value: stats.thisWeek },
-  ]
+  const tiles = progress ? buildTiles(progress.totals) : []
+  const hasScores = progress?.timeline.length > 0
 
   return (
     <div className="flex flex-col gap-6">
@@ -113,41 +103,104 @@ const Dashboard = () => {
         </Card>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {tiles.map(({ icon: Icon, label, value }) => (
-          <Card key={label}>
-            <CardContent className="flex items-center gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                <Icon className="size-4" aria-hidden="true" />
-              </span>
-              <div className="flex flex-col">
-                {loading ? (
-                  <Skeleton className="h-6 w-10" />
-                ) : (
-                  <span className="text-lg font-semibold tabular-nums text-foreground">{value}</span>
-                )}
-                <span className="text-xs text-muted-foreground">{label}</span>
-              </div>
+      {error && (
+        <Card>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-destructive">{error}</p>
+            <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+        {(loading ? Array.from({ length: 7 }, (_, i) => ({ label: i })) : tiles).map((tile) => (
+          <Card key={tile.label} className={cn(!loading && tile.label === "Improvement" && "col-span-2 sm:col-span-1")}>
+            <CardContent className="flex flex-col gap-2">
+              {loading ? (
+                <>
+                  <Skeleton className="size-8 rounded-lg" />
+                  <Skeleton className="h-6 w-12" />
+                  <Skeleton className="h-3 w-16" />
+                </>
+              ) : (
+                <>
+                  <span className="flex size-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                    <tile.icon className="size-4" aria-hidden="true" />
+                  </span>
+                  <span className={cn("text-xl font-semibold tabular-nums text-foreground", tile.tone)}>
+                    {tile.value}
+                  </span>
+                  <span className="text-xs leading-tight text-muted-foreground" title={tile.hint}>
+                    {tile.label}
+                  </span>
+                </>
+              )}
             </CardContent>
           </Card>
         ))}
       </div>
 
-      {stats.perType.length > 0 && (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <LineChartIcon className="size-4 text-primary" aria-hidden="true" />
+            Score trend
+          </CardTitle>
+          <CardDescription>How your report-card scores change from session to session.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <Skeleton className="h-64 w-full" />
+          ) : hasScores ? (
+            <ScoreTrendChart timeline={progress.timeline} />
+          ) : (
+            <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border py-12 text-center">
+              <LineChartIcon className="size-6 text-muted-foreground" aria-hidden="true" />
+              <p className="text-sm text-muted-foreground">
+                Your trend appears here after your first scored interview.
+              </p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {!loading && progress && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Progress by subject</CardTitle>
+              <CardDescription>Average report-card score for each interview type.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {progress.byType.length ? (
+                <TypeProgress byType={progress.byType} />
+              ) : (
+                <p className="text-sm text-muted-foreground">No scored interviews yet.</p>
+              )}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Weekly activity</CardTitle>
+              <CardDescription>Practice sessions over the last eight weeks.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ActivityChart activity={progress.activity} />
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {!loading && hasScores && (
         <Card>
           <CardHeader>
-            <CardTitle>Progress by subject</CardTitle>
-            <CardDescription>Average report-card score for each interview type.</CardDescription>
+            <CardTitle>What to practise next</CardTitle>
+            <CardDescription>Topics that keep coming up across your report cards.</CardDescription>
           </CardHeader>
-          <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {stats.perType.map(({ type, average, count }) => (
-              <ScoreBar
-                key={type}
-                label={INTERVIEW_TYPE_LABELS[type]}
-                value={average}
-                hint={`${count} scored session${count === 1 ? "" : "s"}`}
-              />
-            ))}
+          <CardContent>
+            <FocusAreas weakAreas={progress.weakAreas} strengths={progress.strengths} />
           </CardContent>
         </Card>
       )}
@@ -156,6 +209,14 @@ const Dashboard = () => {
         <CardHeader>
           <CardTitle>Recent Sessions</CardTitle>
           <CardDescription>Open a finished session to see its report card.</CardDescription>
+          {recent.length > 0 && (
+            <CardAction>
+              <Button size="sm" variant="outline" render={<NavLink to={ROUTES.HISTORY} />}>
+                <HistoryIcon className="size-4" aria-hidden="true" />
+                View all
+              </Button>
+            </CardAction>
+          )}
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -163,9 +224,7 @@ const Dashboard = () => {
               <Skeleton className="h-12 w-full" />
               <Skeleton className="h-12 w-full" />
             </div>
-          ) : error ? (
-            <p className="text-sm text-destructive">{error}</p>
-          ) : sessions.length === 0 ? (
+          ) : recent.length === 0 ? (
             <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border py-10 text-center">
               <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <Mic className="size-5" aria-hidden="true" />
@@ -176,7 +235,7 @@ const Dashboard = () => {
               </Button>
             </div>
           ) : (
-            <SessionList sessions={sessions.slice(0, 10)} />
+            <SessionList sessions={recent} />
           )}
         </CardContent>
       </Card>

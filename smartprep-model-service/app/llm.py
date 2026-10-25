@@ -10,7 +10,7 @@ _prompts = json.loads(config.PROMPTS_PATH.read_text(encoding="utf-8"))
 _state = {
     "state": "loading" if config.MODEL_ENABLED else "disabled",
     "device": None,
-    "path": str(config.MODEL_DIR),
+    "path": config.model_source(),
     "error": None,
 }
 _model = None
@@ -38,8 +38,9 @@ def _load():
         if device == "auto":
             device = "cuda" if torch.cuda.is_available() else "cpu"
         _state["device"] = device
-        _tokenizer = AutoTokenizer.from_pretrained(str(config.MODEL_DIR))
-        model = AutoModelForSeq2SeqLM.from_pretrained(str(config.MODEL_DIR))
+        source = config.model_source()
+        _tokenizer = AutoTokenizer.from_pretrained(source)
+        model = AutoModelForSeq2SeqLM.from_pretrained(source)
         _model = model.to(device).eval()
         _state["state"] = "loaded"
     except Exception as exc:  # the service keeps running on dataset scoring

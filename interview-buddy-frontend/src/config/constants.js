@@ -75,6 +75,26 @@ export const SESSION_STATUS = {
   INTERRUPTED: "interrupted",
 }
 
+export const SESSION_STATUS_LABELS = {
+  [SESSION_STATUS.CREATED]: "Not started",
+  [SESSION_STATUS.IN_PROGRESS]: "In progress",
+  [SESSION_STATUS.COMPLETED]: "Completed",
+  [SESSION_STATUS.INTERRUPTED]: "Interrupted",
+}
+
+// Where a replay timeline came from. Mirrors the backend's REPLAY_SOURCES.
+export const REPLAY_SOURCES = {
+  VAPI: "vapi",
+  CLIENT: "client",
+  ESTIMATED: "estimated",
+}
+
+export const REPLAY_SOURCE_LABELS = {
+  [REPLAY_SOURCES.VAPI]: "Call recording with exact timestamps",
+  [REPLAY_SOURCES.CLIENT]: "Timeline captured during the call",
+  [REPLAY_SOURCES.ESTIMATED]: "Estimated timeline (recorded before replay was available)",
+}
+
 export const SCORE_THRESHOLDS = {
   STRONG: 80,
   GOOD: 60,
@@ -102,8 +122,11 @@ export const ROUTES = {
   INTERVIEW: "/interview/:id",
   REPORT: "/report/:id",
   PROFILE: "/profile",
+  HISTORY: "/history",
+  REPLAY: "/replay/:id",
   OAUTH_CALLBACK: "/oauth/callback",
 }
 
 export const interviewRoute = (id) => `/interview/${id}`
 export const reportRoute = (id) => `/report/${id}`
+export const replayRoute = (id) => `/replay/${id}`

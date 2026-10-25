@@ -12,7 +12,7 @@ The AI agent operates as a senior engineer:
 
 - **Think before implementing.** Understand what is being built and why before writing a line. For anything non-trivial, run `/architect` first.
 - **Read context files first.** Never assume — verify against `architecture.md`, `project-overview.md`, and this file.
-- **Scope is sacred.** Build only what the current feature requires. The **30% milestone** is the current priority — do not pull work forward from 60%/100% unless asked.
+- **Scope is sacred.** Build only what the current feature requires. All milestones are built; the Flutter app is out of scope until the user asks.
 - **Everything must be testable.** If a feature can't be verified right after building it, it isn't done.
 - **Clean over clever.** Simple, readable code a junior can follow beats clever abstractions.
 - **One thing at a time.** Finish one feature fully before starting the next.
@@ -36,7 +36,7 @@ The AI agent operates as a senior engineer:
 ## Frontend — React + Vite
 
 ### Components
-- Function components only. One component per file. Named export matching the filename.
+- Function components only (the single exception is `components/layout/ErrorBoundary.jsx` — React only supports error boundaries as classes). One component per file. Named export matching the filename.
 - File naming: **PascalCase** for components (`InterviewSetup.jsx`, `StatsBar.jsx`), **camelCase** for non-components (`useVapiSession.js`, `utils.js`).
 - Folder naming: **kebab-case** (`components/interview/`, `components/job-details/`).
 - Component file order:
@@ -249,7 +249,9 @@ Never add a package without a clear reason. Before installing, ask: does shadcn/
 - `@fontsource-variable/inter` — font
 - `shadcn/ui` components + their deps (`class-variance-authority`, `clsx`, `tailwind-merge`, `tailwindcss-animate`/`tw-animate-css`)
 - `lucide-react` — icons
-- `recharts` — dashboard charts (later phase)
+- `recharts` — dashboard charts (score trend, weekly activity)
+- `react-simple-code-editor` + `prismjs` — coding-workspace editor with syntax highlighting (unwrap the CJS default export: `Module.default ?? Module`)
+- `vitest` (dev) — frontend unit tests for `src/lib/` helpers
 
 **Approved — backend:**
 - `express`
@@ -262,5 +264,7 @@ Never add a package without a clear reason. Before installing, ask: does shadcn/
 - `zod` (or `joi`) — request validation
 - `openai` — GPT-4o
 - `@vapi-ai/server-sdk` (or REST via `axios`) — VAPI server calls
+
+Backend tests use Node's built-in `node:test` runner (no extra dependency).
 
 Do not install anything outside these lists without updating this file first. Analytics/Web-Dev-model tooling (Python/NLTK/FastAPI) is a **separate service**, not an npm dependency.

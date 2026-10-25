@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { CodeEditor } from "@/components/interview/CodeEditor"
 import { cn } from "@/lib/utils"
 import { scoreBand, SCORE_TEXT } from "@/lib/score"
 import { submitCode } from "@/api/interview.api"
@@ -19,9 +20,9 @@ const DEFAULT_LANGUAGE = {
 /**
  * Inline coding workspace (Module 4 / FR-6). Collapsible so it doesn't
  * crowd the voice UI; opens when the interviewer asks a coding question.
- * @param {{ sessionId: string, type: string, initialSubmissions?: object[] }} props
+ * @param {{ sessionId: string, type: string, initialSubmissions?: object[], onReviewed?: (submission: object) => void }} props
  */
-export function CodingPanel({ sessionId, type, initialSubmissions = [] }) {
+export function CodingPanel({ sessionId, type, initialSubmissions = [], onReviewed }) {
   const [open, setOpen] = useState(false)
   const [language, setLanguage] = useState(DEFAULT_LANGUAGE[type] ?? CODE_LANGUAGES.PYTHON)
   const [question, setQuestion] = useState("")
@@ -32,25 +33,13 @@ export function CodingPanel({ sessionId, type, initialSubmissions = [] }) {
 
   const latest = submissions[submissions.length - 1]
 
-  const handleKeyDown = (event) => {
-    // Tab inserts spaces instead of moving focus — expected in a code editor.
-    if (event.key === "Tab") {
-      event.preventDefault()
-      const { selectionStart, selectionEnd, value } = event.currentTarget
-      const next = `${value.slice(0, selectionStart)}    ${value.slice(selectionEnd)}`
-      setCode(next)
-      requestAnimationFrame(() => {
-        event.target.selectionStart = event.target.selectionEnd = selectionStart + 4
-      })
-    }
-  }
-
   const handleSubmit = async () => {
     setError("")
     setSubmitting(true)
     try {
       const { submission } = await submitCode(sessionId, { code, language, question })
       setSubmissions((prev) => [...prev, submission])
+      onReviewed?.(submission)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -120,15 +109,12 @@ export function CodingPanel({ sessionId, type, initialSubmissions = [] }) {
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="code-editor">Your code</Label>
-            <textarea
+            <CodeEditor
               id="code-editor"
               value={code}
-              onChange={(e) => setCode(e.target.value)}
-              onKeyDown={handleKeyDown}
-              spellCheck={false}
-              rows={12}
-              placeholder="# Write your solution here"
-              className="min-h-56 w-full resize-y rounded-lg border border-input bg-muted/40 p-3 font-mono text-sm leading-relaxed text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+              onChange={setCode}
+              language={language}
+              placeholder={language === CODE_LANGUAGES.PYTHON ? "# Write your solution here" : "// Write your solution here"}
             />
           </div>
 

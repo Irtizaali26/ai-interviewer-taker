@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react"
 import { NavLink } from "react-router-dom"
-import { ChevronDown, LayoutDashboard, LogOut, Menu, Mic, Sparkles, User as UserIcon } from "lucide-react"
+import { ChevronDown, History, LayoutDashboard, LogOut, Menu, Mic, Sparkles, User as UserIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -18,6 +19,7 @@ import { ROUTES } from "@/config/constants"
 const navItems = [
   { label: "Dashboard", to: ROUTES.DASHBOARD, icon: LayoutDashboard },
   { label: "New Interview", to: ROUTES.INTERVIEW_SETUP, icon: Mic },
+  { label: "History", to: ROUTES.HISTORY, icon: History },
   { label: "Profile", to: ROUTES.PROFILE, icon: UserIcon },
 ]
 
@@ -116,10 +118,13 @@ export function Navbar() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-48">
                   {user.name && (
-                    <DropdownMenuLabel className="flex flex-col gap-0.5 py-1.5 text-foreground">
-                      <span className="truncate text-sm font-medium">{user.name}</span>
-                      <span className="truncate text-xs font-normal text-muted-foreground">{user.email}</span>
-                    </DropdownMenuLabel>
+                    // Base UI throws if a GroupLabel renders outside a Group.
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel className="flex flex-col gap-0.5 py-1.5 text-foreground">
+                        <span className="truncate text-sm font-medium">{user.name}</span>
+                        <span className="truncate text-xs font-normal text-muted-foreground">{user.email}</span>
+                      </DropdownMenuLabel>
+                    </DropdownMenuGroup>
                   )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem render={<NavLink to={ROUTES.PROFILE} />}>

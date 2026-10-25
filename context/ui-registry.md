@@ -78,7 +78,7 @@ After building any component — record its name, file path, the shadcn primitiv
 - Path: src/components/layout/Navbar.jsx
 - Built on: shadcn `<Button>`, `<DropdownMenu>` (+ `DropdownMenuLabel`/`DropdownMenuSeparator`) + `react-router-dom` `NavLink`, `lucide-react` (`Sparkles`/`LogOut`/`LayoutDashboard`/`Mic`/`User`/`ChevronDown`/`Menu`)
 - Tokens: `sticky top-0 z-40 h-16 bg-nav-glass text-primary-foreground shadow-sm transition-shadow duration-200`, gaining `shadow-md` once `window.scrollY > 4` (local `scrolled` state + passive scroll listener). **The bar is a persistent deep-blue "chrome bar"** — `.bg-nav-glass` (see Global visual-polish utilities) is a `linear-gradient` built from `color-mix(in oklch, var(--primary) …%, black …%)`, i.e. the brand blue darkened toward black, not the neutral `.dark` background — so it reads as "our blue, deeper" rather than generic dark-mode gray. Because the bar is dark regardless of the app's light/dark toggle, **every text/icon/button class on it is `text-primary-foreground` (or an opacity step of it: `/70`, `/80`, `/85`) instead of the usual `text-foreground`/`text-muted-foreground`** — those neutral tokens would fail contrast against this bar. Brand mark is `size-7 rounded-lg bg-primary-foreground/15 text-primary-foreground ring-1 ring-primary-foreground/20` (a translucent white chip, since a `bg-primary` chip would nearly disappear into the now-blue bar). Active nav item is `bg-primary-foreground/15 text-primary-foreground shadow-sm`; inactive is `text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground` — background-color + a subtle lift, never an underline, per `ui-rules.md`.
-- Notes: three items (Dashboard · New Interview · Profile, each with a `LayoutDashboard`/`Mic`/`User` icon) render as an icon+label pill nav at `md:` and up when authenticated. Below `md`, the inline nav is replaced by a `Menu`-icon `<DropdownMenu>` trigger (`size-9` circular) listing the same three items with icons. The user-menu trigger is a `size-8` **initials avatar** (`bg-primary-foreground/15 text-primary-foreground`, derived from `user.name`, falls back to a `User` icon) + a `ChevronDown`; trigger gets `data-popup-open:bg-primary-foreground/10 data-popup-open:ring-primary-foreground/20` for the open state. **Both `<DropdownMenuContent>` popups are deliberately left in the app's normal (light) popover tokens** (`bg-popover`/`text-popover-foreground`, unchanged) — a jet-black or forced-dark popup opening off a blue bar looked inconsistent; the blue chrome is scoped to the bar itself, not anything it opens. Logged-out state: a subordinate `variant="ghost"` "Log in" (`text-primary-foreground/85`) next to the primary `Get Started` CTA, which is inverted (`bg-primary-foreground! text-primary! hover:bg-primary-foreground/90!`, trailing-`!` Tailwind v4 important syntax) — a normal `bg-primary` button would blend into the equally-blue bar, so the CTA swaps to a light chip with blue text instead.
+- Notes: four items (Dashboard · New Interview · History · Profile, with `LayoutDashboard`/`Mic`/`History`/`User` icons) render as an icon+label pill nav at `md:` and up when authenticated. Below `md`, the inline nav is replaced by a `Menu`-icon `<DropdownMenu>` trigger (`size-9` circular) listing the same three items with icons. The user-menu trigger is a `size-8` **initials avatar** (`bg-primary-foreground/15 text-primary-foreground`, derived from `user.name`, falls back to a `User` icon) + a `ChevronDown`; trigger gets `data-popup-open:bg-primary-foreground/10 data-popup-open:ring-primary-foreground/20` for the open state. **Both `<DropdownMenuContent>` popups are deliberately left in the app's normal (light) popover tokens** (`bg-popover`/`text-popover-foreground`, unchanged) — a jet-black or forced-dark popup opening off a blue bar looked inconsistent; the blue chrome is scoped to the bar itself, not anything it opens. Logged-out state: a subordinate `variant="ghost"` "Log in" (`text-primary-foreground/85`) next to the primary `Get Started` CTA, which is inverted (`bg-primary-foreground! text-primary! hover:bg-primary-foreground/90!`, trailing-`!` Tailwind v4 important syntax) — a normal `bg-primary` button would blend into the equally-blue bar, so the CTA swaps to a light chip with blue text instead.
 - Related: `.bg-nav-glass` utility (see Global visual-polish utilities). **Pattern for reuse**: any future "always-dark" or "always-blue" surface should follow this same approach — derive the surface color from an existing token via `color-mix`, then swap every descendant's neutral tokens (`text-foreground`, `text-muted-foreground`, `bg-accent`, etc.) for the appropriate `text-primary-foreground`/opacity-step equivalents; don't reach for the `.dark` class as a shortcut, since that pulls in the neutral gray/black dark-mode palette instead of a brand-colored one.
 
 ### AppShell
@@ -136,6 +136,7 @@ After building any component — record its name, file path, the shadcn primitiv
 - Notes: this is a **new page-layout tier** — a sidebar-summary + main-content grid — distinct from the single-column `max-w-sm` (auth) and `max-w-6xl` (dashboard) tiers; reuse this `[minmax(0,260px)_1fr]` shape for any future page that pairs a compact identity/summary panel with a larger detail panel. Fetches on mount and passes the fetched user into `ProfileForm`; on save, calls `useAuthStore.setAuth(updatedUser, token)` so the store (and anything reading `isProfileComplete`, e.g. the Dashboard prompt) updates immediately without a reload. `key={user.updatedAt}` on `<ProfileForm>` forces a remount after save so local form state re-syncs from the server response.
 
 ### Dashboard (page pattern) — welcome hero + stat tiles + empty state
+> **Superseded at 100%** — see "Dashboard v2 (progress)" below; the hero and profile nudge are unchanged, the placeholder tiles are now real data.
 - Path: src/pages/Dashboard.jsx
 - Built on: shadcn `<Card>/<CardHeader>/<CardTitle>/<CardDescription>/<CardAction>/<CardContent>`, `<Button>`, `lucide-react` (`ArrowRight`/`CalendarClock`/`Gauge`/`Mic`/`Sparkles`)
 - Tokens: **welcome hero** — a `bg-radial-glow` `<Card>` with a `Sparkles` eyebrow line (`text-xs font-medium text-primary`), a personalized `CardTitle` (`Ready to practice, {firstName}?`), and the primary "Start New Interview" CTA as `<CardAction>`. **Complete-profile nudge** — unchanged conditional Card + CardAction pattern, gated on `useAuthStore` user's `isProfileComplete === false`, now with `variant="outline"` on its button (secondary next to the hero's primary CTA). **Stat tiles** — `grid sm:grid-cols-3` of small `<Card>`s, each `flex items-center gap-3` with a `size-9 rounded-lg bg-muted text-muted-foreground` icon chip and an em-dash placeholder value (`—`) + label underneath, since session analytics don't exist until the 60% milestone — deliberately honest placeholders, not fabricated numbers. **Recent Sessions empty state** — a `<Card>` containing a dashed-border (`border border-dashed border-border rounded-lg`) empty-state block: icon chip, muted message, outline CTA — the standard empty-state shape per `ui-rules.md` ("short muted line + CTA when there's a logical next action").
@@ -176,3 +177,52 @@ After building any component — record its name, file path, the shadcn primitiv
 - Built on: custom (no shadcn primitives) — a two-column `grid grid-cols-1 lg:grid-cols-2` wrapper
 - Tokens: left marketing column (`hidden lg:flex`) lists three `size-8 rounded-lg bg-primary/10 text-primary` icon bullets over a heading + one-liner; right column is `mx-auto flex w-full max-w-sm flex-col gap-6 animate-fade-in-up` and renders whatever the page passes as `children` (the existing Card + OAuthButtons + switch-link shape from Login/Register is unchanged, just now living inside this wrapper instead of a bare `mx-auto max-w-sm` div).
 - Notes: Login and Register both wrap their content in `<AuthLayout>`; the narrow single-column `max-w-sm` card shape documented for those pages is preserved exactly — this only adds the marketing column on `lg:` and up. Reuse for any future single-form auth page (forgot-password, reset-password) instead of duplicating the two-column grid.
+
+---
+
+## Added at the 100% milestone
+
+### Dashboard v2 (progress)
+- Path: src/pages/Dashboard.jsx (+ components/dashboard/*)
+- Built on: shadcn `<Card>`, `<Button>`, `<Skeleton>`, Recharts, `useApiResource`
+- Tokens: stat tiles `grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7`, each tile `flex flex-col gap-2` with a `size-8 rounded-lg bg-muted` icon chip, `text-xl font-semibold tabular-nums` value (improvement tinted `text-score-strong`/`text-score-weak`), `text-xs text-muted-foreground` label. Chart cards follow the normal Card header pattern with a `text-primary` lucide icon in the title.
+- Notes: one request pair (`getProgress` + `listSessions({limit:5})`); skeletons per section; chart empty state is the dashed-border block; error card with Retry.
+
+### ScoreTrendChart
+- Path: src/components/dashboard/ScoreTrendChart.jsx
+- Built on: Recharts `LineChart`, shared `chartTheme.js`
+- Tokens: line `var(--primary)` (overall) or `--color-metric-*` (sub-scores); dots coloured per type via `TYPE_SERIES_COLOR`, `stroke="var(--card)"` ring; strong-band `ReferenceLine` in `--color-score-strong` dashed; pill toggles `rounded-full border px-2.5 py-1 text-xs` (`border-primary bg-primary/10` when active); legend dots `size-2 rounded-full bg-type-*`.
+- Notes: `h-64` wrapper with `role="img"`; click a point → `reportRoute(sessionId)` (Recharts 3 `activeIndex`).
+
+### ActivityChart / TypeProgress / FocusAreas
+- Paths: src/components/dashboard/{ActivityChart,TypeProgress,FocusAreas}.jsx
+- Notes: ActivityChart is a `h-44` Recharts `BarChart` (`fill="var(--primary)"`, radius `[6,6,0,0]`, `cursor fill var(--muted)`). TypeProgress = `ScoreBar` with a `marker` dot + "n sessions · best x" line + trend chip (`TrendingUp`/`TrendingDown`, score tokens). FocusAreas = two columns of `<Badge variant="secondary">` with a `×count` suffix.
+
+### ScoreBar (updated)
+- Path: src/components/report/ScoreBar.jsx
+- Notes: new optional `marker` prop (node rendered before the label, e.g. a type dot) — keep `label` a plain string because it is also the progressbar `aria-label`.
+
+### History (page pattern) + HistoryRow
+- Paths: src/pages/History.jsx, src/components/history/HistoryRow.jsx
+- Built on: `<Card>`, `<Button>`, `<Badge>`, `<Skeleton>`, `useApiResource`
+- Tokens: filter pills `rounded-full border px-3 py-1 text-xs font-medium` (selected `border-primary bg-primary/10 ring-2 ring-ring`); rows `flex flex-col gap-3 py-4 sm:flex-row` in a `divide-y divide-border` list; score `text-lg font-semibold tabular-nums` in `SCORE_TEXT[band]`; status badge = the shared status-token badge; delete = `ghost icon-sm` trash → `destructive sm` "Confirm delete" + `ghost` Cancel.
+- Notes: pagination footer `border-t pt-4` with outline Previous/Next and "Page x of y"; durations under 10 s are hidden (legacy sessions).
+
+### Replay (page pattern) + ReplayTimeline + ReplayTranscript
+- Paths: src/pages/Replay.jsx, src/components/replay/*, src/hooks/useReplayPlayback.js
+- Built on: `<Card className="bg-radial-glow">`, `<Button>` (`size="lg"` play, `icon-lg` skip), `<Badge variant="outline">`
+- Tokens: now-speaking panel `min-h-20 rounded-xl border border-border bg-card px-4 py-3` (`aria-live="polite"`); timeline track `h-2 rounded-full bg-score-track` with segments `bg-muted-foreground/35` (interviewer) / `bg-primary/60` (candidate), progress overlay `bg-primary/15`, playhead `size-4 rounded-full border-2 border-background bg-primary`, an invisible full-size `<input type="range">` on top for keyboard/AT; speed pills like the chart pills; transcript bubbles reuse the live-Interview bubble classes, active one `ring-2 ring-primary shadow-sm`, others `text-foreground/60`, mini 3-bar `animate-eq` while the line is being spoken.
+- Notes: `max-w-3xl` page tier (same as Report). Transcript panel scrolls itself (`scrollTo` on the container), never the page.
+
+### CodeEditor
+- Path: src/components/interview/CodeEditor.jsx
+- Built on: react-simple-code-editor + Prism
+- Tokens: wrapper `code-editor max-h-[28rem] min-h-56 overflow-auto rounded-lg border border-input bg-muted/40 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50`; syntax colours from `.code-editor .token.*` in `index.css`.
+
+### ErrorBoundary / NotFound / AppShell (updated)
+- Paths: src/components/layout/ErrorBoundary.jsx, src/pages/NotFound.jsx, src/components/layout/AppShell.jsx
+- Notes: AppShell wraps every page in `ErrorBoundary` + `Suspense` (skeleton fallback) because signed-in pages are lazy-loaded. ErrorBoundary and NotFound share the centred `max-w-md py-16` message pattern: `size-12 rounded-full bg-muted` icon chip, `text-lg font-semibold` title, muted line, one primary action.
+
+### Button (updated)
+- Path: src/components/ui/button.jsx
+- Notes: sets Base UI `nativeButton={false}` automatically when `render` is not a `<button>` (link-buttons), so `<Button render={<NavLink …/>}>` no longer logs an accessibility error.

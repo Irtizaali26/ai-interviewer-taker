@@ -9,6 +9,7 @@ import { config } from "../config/env.js";
 const http = axios.create({
   baseURL: config.modelService.url,
   timeout: config.modelService.timeoutMs,
+  headers: config.modelService.apiKey ? { "X-API-Key": config.modelService.apiKey } : {},
 });
 
 const safe = async (label, fn) => {

@@ -105,6 +105,10 @@ export const generateReport = async (sessionId) => {
         items.map((i) => ({ question: i.question, answer: i.answer, durationSec: i.duration_sec })),
       );
 
+    // Scoring can take a while (Gemini / model service); if the user deleted
+    // the session meanwhile, don't resurrect an orphaned report.
+    if (!(await InterviewSession.exists({ _id: session._id }))) return null;
+
     const doc = toReportDoc(session._id, result, { segmentation, aiGrading: graded?.grading });
     return ReportCard.findOneAndUpdate({ session: session._id }, doc, {
       upsert: true,

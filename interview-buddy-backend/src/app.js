@@ -14,11 +14,15 @@ import { errorMiddleware } from "./middleware/error.middleware.js";
 
 const app = express();
 
+if (config.trustProxy) app.set("trust proxy", 1);
+app.disable("x-powered-by");
+
 app.use(helmet());
-app.use(cors({ origin: config.clientOrigin }));
-app.use(express.json());
+app.use(cors({ origin: config.corsOrigins }));
+// Transcripts + code submissions are the largest bodies; 1 MB is ample.
+app.use(express.json({ limit: "1mb" }));
 if (config.nodeEnv !== "test") {
-  app.use(morgan("dev"));
+  app.use(morgan(config.nodeEnv === "production" ? "combined" : "dev"));
 }
 
 app.use("/api", apiRoutes);

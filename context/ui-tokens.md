@@ -80,8 +80,22 @@ The interview UI needs a few domain colors the shadcn base set doesn't cover: sc
   --color-status-completed:   var(--color-score-strong);
   --color-status-progress:    var(--color-primary);
   --color-status-interrupted: oklch(0.72 0.15 65);  /* orange */
+
+  /* Interview-type series — one colour per type in progress charts (100%) */
+  --color-type-hr:              oklch(0.62 0.16 25);
+  --color-type-python:          oklch(0.6 0.13 242);
+  --color-type-system-design:   oklch(0.6 0.15 300);
+  --color-type-web-development: oklch(0.68 0.14 160);
+  --color-type-database:        oklch(0.72 0.15 65);
+
+  /* Sub-score series — relevance / keyword / fluency trend lines (100%) */
+  --color-metric-relevance: var(--primary);
+  --color-metric-keyword:   oklch(0.68 0.14 160);
+  --color-metric-fluency:   oklch(0.72 0.15 65);
 }
 ```
+
+Chart code reads these as CSS variables (`TYPE_SERIES_COLOR` in `config/interviewMeta.js`, `METRICS` in `ScoreTrendChart.jsx`); small legend dots use the generated utilities (`bg-type-hr`, ...). The code editor's Prism token colours (`.code-editor .token.*` in `index.css`) map onto existing tokens only (`--primary`, `--color-score-*`, `--muted-foreground`, ...).
 
 ### Score band usage
 | Overall / per-answer score | Token |

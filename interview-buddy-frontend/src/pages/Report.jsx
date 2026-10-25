@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Gauge,
   Lightbulb,
+  PlayCircle,
   RefreshCw,
   Sparkles,
   ThumbsUp,
@@ -28,6 +29,7 @@ import {
   SCORING_ENGINE_LABELS,
   SCORING_ENGINES,
   interviewRoute,
+  replayRoute,
 } from "@/config/constants"
 
 const EMPTY_STATE = {
@@ -221,6 +223,12 @@ const Report = () => {
             <ArrowLeft className="size-4" aria-hidden="true" />
             Dashboard
           </Button>
+          {report && (
+            <Button variant="outline" size="sm" render={<NavLink to={replayRoute(id)} />}>
+              <PlayCircle className="size-4" aria-hidden="true" />
+              Replay
+            </Button>
+          )}
           {report && (
             <Button variant="outline" size="sm" onClick={handleRegenerate} disabled={refreshing}>
               <RefreshCw className={cn("size-4", refreshing && "animate-spin")} aria-hidden="true" />

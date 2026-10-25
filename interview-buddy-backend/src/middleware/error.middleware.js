@@ -7,7 +7,12 @@ export const errorMiddleware = (err, req, res, _next) => {
   const status = err.statusCode || 500;
   const message = err.statusCode ? err.message : "Internal server error";
 
-  console.error(`[${req.method} ${req.originalUrl}]`, err);
+  // Client errors are expected traffic — one line; server errors keep the stack.
+  if (status >= 500) {
+    console.error(`[${req.method} ${req.originalUrl}]`, err);
+  } else if (process.env.NODE_ENV !== "test") {
+    console.warn(`[${req.method} ${req.originalUrl}] ${status} ${message}`);
+  }
 
   res.status(status).json({ success: false, error: message });
 };

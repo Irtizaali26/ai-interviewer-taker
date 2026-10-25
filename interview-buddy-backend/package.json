@@ -9,7 +9,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "test:unit": "node --test test/answerGrading.test.js test/transcriptSegmentation.test.js test/replayTimeline.test.js test/progressStats.test.js",
+    "test:integration": "node --test test/api.integration.test.js"
   },
   "dependencies": {
     "axios": "^1.18.1",
@@ -22,5 +24,8 @@
     "mongoose": "^9.7.3",
     "morgan": "^1.11.0",
     "zod": "^4.4.3"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

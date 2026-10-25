@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useParams, useNavigate } from "react-router-dom"
-import { Mic, MicOff, PhoneOff, Clock, ArrowLeft, FileText, Sparkles } from "lucide-react"
+import { Mic, MicOff, PhoneOff, Clock, ArrowLeft, FileText, PlayCircle, Sparkles } from "lucide-react"
 
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -11,14 +11,21 @@ import { getSession } from "@/api/interview.api"
 import { useInterviewStore } from "@/store/useInterviewStore"
 import { useVapiSession } from "@/hooks/useVapiSession"
 import { CodingPanel } from "@/components/interview/CodingPanel"
-import { buildAssistantConfig, INTERVIEW_MAX_DURATION_SECONDS } from "@/config/assistantConfig"
+import {
+  buildAssistantConfig,
+  buildCodeReviewMessage,
+  INTERVIEW_MAX_DURATION_SECONDS,
+} from "@/config/assistantConfig"
 import { TYPE_ICONS, PERSONA_ICONS, PERSONA_TOKEN } from "@/config/interviewMeta"
 import {
   SESSION_STATUS,
   INTERVIEW_TYPE_LABELS,
   PERSONA_LABELS,
   DIFFICULTY_LABELS,
+  CODE_LANGUAGE_LABELS,
+  ROUTES,
   reportRoute,
+  replayRoute,
 } from "@/config/constants"
 
 const STATUS_BADGE_TOKEN = {
@@ -67,7 +74,7 @@ const Interview = () => {
   const setError = useInterviewStore((s) => s.setError)
   const hydrateTranscript = useInterviewStore((s) => s.hydrateTranscript)
 
-  const { start, stop, toggleMute } = useVapiSession(id)
+  const { start, stop, toggleMute, notifyInterviewer } = useVapiSession(id)
 
   const [sessionMeta, setSessionMeta] = useState(null)
   const [codeSubmissions, setCodeSubmissions] = useState([])
@@ -126,6 +133,18 @@ const Interview = () => {
     } finally {
       setConnecting(false)
     }
+  }
+
+  // Coding feedback is shown in the panel and also spoken by the interviewer.
+  const handleCodeReviewed = (submission) => {
+    notifyInterviewer(
+      buildCodeReviewMessage({
+        language: CODE_LANGUAGE_LABELS[submission.language] ?? submission.language,
+        question: submission.question,
+        score: submission.score,
+        feedback: submission.feedback,
+      }),
+    )
   }
 
   if (loading) {
@@ -267,7 +286,11 @@ const Interview = () => {
                 <FileText className="size-4" aria-hidden="true" />
                 View Report Card
               </Button>
-              <Button variant="outline" onClick={() => navigate("/dashboard")}>
+              <Button variant="outline" onClick={() => navigate(replayRoute(id))}>
+                <PlayCircle className="size-4" aria-hidden="true" />
+                Replay
+              </Button>
+              <Button variant="outline" onClick={() => navigate(ROUTES.DASHBOARD)}>
                 <ArrowLeft className="size-4" aria-hidden="true" />
                 Back to Dashboard
               </Button>
@@ -276,7 +299,12 @@ const Interview = () => {
         </CardContent>
       </Card>
 
-      <CodingPanel sessionId={id} type={sessionMeta.type} initialSubmissions={codeSubmissions} />
+      <CodingPanel
+        sessionId={id}
+        type={sessionMeta.type}
+        initialSubmissions={codeSubmissions}
+        onReviewed={handleCodeReviewed}
+      />
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium text-foreground">Live Transcript</h2>

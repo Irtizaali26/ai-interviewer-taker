@@ -1,5 +1,37 @@
 import mongoose from "mongoose";
-import { DIFFICULTY, INTERVIEW_TYPES, PERSONAS, SESSION_STATUS } from "../constants/index.js";
+import {
+  DIFFICULTY,
+  INTERVIEW_TYPES,
+  PERSONAS,
+  REPLAY_SOURCES,
+  SESSION_STATUS,
+  TRANSCRIPT_ROLES,
+} from "../constants/index.js";
+
+// One spoken turn on the replay timeline, in seconds from the call start.
+const replayTurnSchema = new mongoose.Schema(
+  {
+    role: { type: String, enum: Object.values(TRANSCRIPT_ROLES), required: true },
+    text: { type: String, required: true },
+    startSec: { type: Number, min: 0, required: true },
+    endSec: { type: Number, min: 0, required: true },
+  },
+  { _id: false },
+);
+
+// Everything the Replay page needs. VAPI keeps call history for a limited
+// window only, so the recording link + timestamps are copied here when the
+// call ends instead of being fetched on demand later.
+const replaySchema = new mongoose.Schema(
+  {
+    source: { type: String, enum: Object.values(REPLAY_SOURCES) },
+    recordingUrl: { type: String },
+    durationSec: { type: Number, min: 0 },
+    turns: { type: [replayTurnSchema], default: [] },
+    capturedAt: { type: Date },
+  },
+  { _id: false },
+);
 
 // One planned question from the subject model's question bank (Database subject).
 const plannedQuestionSchema = new mongoose.Schema(
@@ -40,6 +72,7 @@ const interviewSessionSchema = new mongoose.Schema(
     vapiCallId: { type: String },
     startTime: { type: Date },
     endTime: { type: Date },
+    replay: { type: replaySchema, default: undefined },
   },
   { timestamps: true },
 );

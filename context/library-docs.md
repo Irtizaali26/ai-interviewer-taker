@@ -334,30 +334,35 @@ const result = JSON.parse(completion.choices[0].message.content);
 
 ---
 
-## Web Development Subject Model (FastAPI) — later phase
+## Subject Model Service (FastAPI) — Database (DBMS)
 
-The fine-tuned domain model is a **separate Python/FastAPI service** (`WEBDEV_MODEL_URL`), not an npm package. The routing decision lives only in `interview.service`:
-
-```js
-// src/services/interview.service.js  (conceptual)
-export const getNextQuestion = async (transcript, domain, difficulty) => {
-  if (domain === INTERVIEW_TYPES.WEB_DEVELOPMENT) {
-    return webDevModel.generate(transcript, difficulty); // POST WEBDEV_MODEL_URL/generate
-  }
-  return gpt4o.generate(transcript, domain, persona);
-};
-```
+The fine-tuned FLAN-T5 + NLP scoring engine is a **separate Python/FastAPI service** (`smartprep-model-service/`), reached only from `services/subjectModel.service.js` via `MODEL_SERVICE_URL`. Endpoints: `GET /health`, `GET /topics`, `POST /questions`, `POST /score`, `POST /generate`.
 
 ### Rules
-- Only `interview.service` decides GPT-4o vs Web Dev model — never branch this elsewhere.
-- Calls to the FastAPI service go over HTTP with try/catch + timeout; on failure, degrade gracefully (fall back to GPT-4o) and log.
-- This is a **60% milestone** item — don't build it during the 30% phase.
+- Only `interview.service` decides subject model vs GPT-4o (`SUBJECT_MODEL_TYPES` in `constants/`) — never branch elsewhere.
+- Every call is failure-tolerant (`safe()` → `null` → caller falls back to GPT-4o questions / Gemini / JS scorer). The app must work with the service down.
+- When the service is public (Hugging Face Space), it requires `X-API-Key`; the backend sends `MODEL_SERVICE_API_KEY` automatically. `/health` stays open.
+- Weights load from `MODEL_DIR` (local) or `MODEL_REPO` (Hugging Face Hub, + `HF_TOKEN` if private).
+- Prompt formats live in `smartprep-model-service/prompts.json` and must match the training notebook.
 
 ---
 
-## Analytics / Scoring (Python NLTK) — later phase
+## Analytics / Scoring
 
-Transcript scoring (relevance, keyword coverage, fluency) runs in a Python NLP pipeline invoked by `scoring.service`. `computeScore` per the SDD: NLTK keyword frequency vs a domain corpus, cosine similarity between answer embeddings and ideal-answer benchmarks, and fluency from speech-rate + filler frequency; aggregate per question, then average. **60% milestone** — not part of the 30% phase.
+`scoring.service` segments the transcript (`segmentation.service`, Gemini labels by turn number + code fallbacks), then scores: Database → model service (NLTK-stemmed keyword coverage, TF-IDF relevance, fluency, fine-tuned grade); other types → Gemini grading (`answerGrading.service`) with the same composition formulas; last resort → `utils/textScoring.js`. See `beginner-guide.md` §12 for the formulas.
+
+---
+
+## VAPI server API (replay capture)
+
+`services/vapi.service.js` calls `GET {VAPI_API_URL}/call/:id` with `Authorization: Bearer VAPI_PRIVATE_KEY` after a call ends.
+
+### Rules
+- Read `artifact.recording.mono.combinedUrl` (fall back to the deprecated `artifact.recordingUrl` / `call.recordingUrl`) and `artifact.messages` (`role` `bot`/`user`, `secondsFromStart`, `time`/`endTime` in epoch ms). Ignore `system` / tool messages.
+- The account's plan keeps **14 days** of call history (`VAPI_HISTORY_DAYS`); older calls return 400. Capture at call end (`replay.service.captureAfterCall`, retries at 8/20/60 s) and never rely on fetching later.
+- Failures return `null` — replay then uses the browser-captured timeline.
+- Recording must be enabled per call in the assistant config (`artifactPlan.recordingEnabled`).
+- `vapi.send({ type: "add-message", message: { role: "system", content }, triggerResponseEnabled: true })` injects context into a live call (used for spoken code-review feedback).
 
 ---
 
@@ -374,6 +379,10 @@ Transcript scoring (relevance, keyword coverage, fluency) runs in a Python NLP p
 
 ---
 
-## recharts (dashboard) — later phase
+## recharts (dashboard)
 
-Dashboard trend/score charts use `recharts`. Series colors come from the chart tokens / app score tokens in `ui-tokens.md` — never hardcoded hex. Every chart has an empty state. **100% milestone.**
+Score-trend line chart and weekly-activity bar chart (`components/dashboard/`). Series colours are CSS variables from `ui-tokens.md` (`var(--primary)`, `--color-type-*`, `--color-metric-*`) — never hex. Shared axis/grid/tooltip styling lives in `chartTheme.js`. Recharts **3**: chart `onClick` receives `activeIndex` (the old `activePayload` was removed) — look the point up in your own data array. Every chart has an empty state and an `aria-label`.
+
+## react-simple-code-editor + Prism (coding workspace)
+
+`components/interview/CodeEditor.jsx`. Both packages are CommonJS: unwrap with `Module.default ?? Module` or the editor crashes at runtime only. Import only the Prism grammars needed (`prism-clike`, `prism-c`, `prism-cpp`, `prism-java`, `prism-javascript`, `prism-python`). Token colours are `.code-editor .token.*` rules in `index.css`.

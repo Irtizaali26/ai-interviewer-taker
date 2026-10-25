@@ -6,27 +6,21 @@
 // questions from the fine-tuned model service; every other type is driven by
 // GPT-4o through VAPI. That branch lives here and nowhere else.
 
-import mongoose from "mongoose";
 import { CodeSubmission, InterviewSession, ReportCard, Transcript } from "../models/index.js";
-import { QUESTION_PLAN_SIZE, SESSION_STATUS, SUBJECT_MODEL_TYPES } from "../constants/index.js";
-import { ApiError } from "../utils/ApiError.js";
+import {
+  QUESTION_PLAN_SIZE,
+  REPLAY_SOURCES,
+  SESSION_STATUS,
+  SUBJECT_MODEL_TYPES,
+} from "../constants/index.js";
 import * as subjectModel from "./subjectModel.service.js";
 import * as scoringService from "./scoring.service.js";
 import * as codeService from "./code.service.js";
+import * as replayService from "./replay.service.js";
+import { findOwnedSession } from "./sessionAccess.service.js";
+import { normalizeClientTurns, timelineDuration } from "../utils/replayTimeline.js";
 
 const TERMINAL = [SESSION_STATUS.COMPLETED, SESSION_STATUS.INTERRUPTED];
-
-const findOwnedSession = async (userId, sessionId) => {
-  if (!mongoose.Types.ObjectId.isValid(sessionId)) {
-    throw new ApiError(404, "Interview session not found.");
-  }
-
-  const session = await InterviewSession.findOne({ _id: sessionId, user: userId });
-  if (!session) {
-    throw new ApiError(404, "Interview session not found.");
-  }
-  return session;
-};
 
 /** Ask the subject model for a question plan; null → GPT-4o drives the interview. */
 const buildQuestionPlan = async (type, difficulty) => {
@@ -71,36 +65,56 @@ export const getSession = async (userId, sessionId) => {
   return { session, transcript, codeSubmissions };
 };
 
-/** The user's sessions (newest first) with their report score, for the dashboard. */
-export const listSessions = async (userId, { limit = 50 } = {}) => {
-  const sessions = await InterviewSession.find({ user: userId })
-    .sort({ createdAt: -1 })
-    .limit(limit)
-    .select("-questionPlan")
-    .lean();
+/**
+ * The user's sessions with their report score, for the dashboard and History.
+ * Filters by type/status; paginated, newest first unless sort === "oldest".
+ */
+export const listSessions = async (userId, { type, status, sort = "newest", page = 1, limit = 50 } = {}) => {
+  const filter = { user: userId };
+  if (type) filter.type = type;
+  if (status) filter.status = status;
+
+  const [sessions, total] = await Promise.all([
+    InterviewSession.find(filter)
+      .sort({ createdAt: sort === "oldest" ? 1 : -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .select("-questionPlan -replay")
+      .lean(),
+    InterviewSession.countDocuments(filter),
+  ]);
 
   const reports = await ReportCard.find({ session: { $in: sessions.map((s) => s._id) } })
     .select("session overallScore relevanceScore keywordScore fluencyScore")
     .lean();
   const bySession = new Map(reports.map((r) => [String(r.session), r]));
 
-  return sessions.map((s) => {
-    const r = bySession.get(String(s._id));
-    return {
-      ...s,
-      report: r
-        ? {
-            overallScore: r.overallScore,
-            relevanceScore: r.relevanceScore,
-            keywordScore: r.keywordScore,
-            fluencyScore: r.fluencyScore,
-          }
-        : null,
-    };
-  });
+  return {
+    sessions: sessions.map((s) => {
+      const r = bySession.get(String(s._id));
+      return {
+        ...s,
+        report: r
+          ? {
+              overallScore: r.overallScore,
+              relevanceScore: r.relevanceScore,
+              keywordScore: r.keywordScore,
+              fluencyScore: r.fluencyScore,
+            }
+          : null,
+      };
+    }),
+    total,
+    page,
+    pages: Math.max(1, Math.ceil(total / limit)),
+  };
 };
 
-export const saveTranscript = async (userId, sessionId, entries) => {
+/**
+ * Replace the session's transcript. `turns` (optional) are the browser-captured
+ * speaker timings for replay; they never overwrite a VAPI-captured timeline.
+ */
+export const saveTranscript = async (userId, sessionId, { entries, turns, durationSec }) => {
   const session = await findOwnedSession(userId, sessionId);
 
   await Transcript.deleteMany({ session: session._id });
@@ -111,10 +125,21 @@ export const saveTranscript = async (userId, sessionId, entries) => {
     : [];
 
   if (!session.startTime) {
-    session.startTime = new Date();
+    // The transcript is saved when the call ends, so back-date the start by the
+    // call length the browser measured (practice minutes depend on it).
+    session.startTime = durationSec > 0 ? new Date(Date.now() - durationSec * 1000) : new Date();
   }
   if (session.status === SESSION_STATUS.CREATED) {
     session.status = SESSION_STATUS.IN_PROGRESS;
+  }
+  const clientTurns = normalizeClientTurns(turns);
+  if (clientTurns.length && session.replay?.source !== REPLAY_SOURCES.VAPI) {
+    session.replay = {
+      source: REPLAY_SOURCES.CLIENT,
+      durationSec: timelineDuration(clientTurns, durationSec),
+      turns: clientTurns,
+      capturedAt: new Date(),
+    };
   }
   await session.save();
 
@@ -141,8 +166,22 @@ export const endSession = async (userId, sessionId, { status, vapiCallId }) => {
   scoringService.generateReport(session._id).catch((err) => {
     console.error("[scoring] background report generation failed", err);
   });
+  // Copy the recording + exact timestamps from VAPI before its history window closes.
+  if (session.vapiCallId) replayService.captureAfterCall(session._id);
 
   return session;
+};
+
+/** Delete a session and everything that belongs to it. */
+export const deleteSession = async (userId, sessionId) => {
+  const session = await findOwnedSession(userId, sessionId);
+  await Promise.all([
+    Transcript.deleteMany({ session: session._id }),
+    ReportCard.deleteMany({ session: session._id }),
+    CodeSubmission.deleteMany({ session: session._id }),
+  ]);
+  await session.deleteOne();
+  return { id: String(session._id) };
 };
 
 export const submitCode = async (userId, sessionId, payload) => {

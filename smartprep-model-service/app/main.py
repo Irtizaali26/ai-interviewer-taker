@@ -2,7 +2,9 @@
 from contextlib import asynccontextmanager
 from typing import List, Optional
 
-from fastapi import FastAPI, HTTPException
+import hmac
+
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from . import config, llm
@@ -21,7 +23,14 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+def require_api_key(x_api_key: Optional[str] = Header(default=None)):
+    """Shared-secret check for public deployments (no-op when API_KEY is unset)."""
+    if config.API_KEY and not hmac.compare_digest(x_api_key or "", config.API_KEY):
+        raise HTTPException(status_code=401, detail="invalid or missing API key")
+
+
 app = FastAPI(title="SmartPrep Model Service", lifespan=lifespan)
+protected = [Depends(require_api_key)]
 
 
 class QuestionsReq(BaseModel):
@@ -55,7 +64,7 @@ def health():
             "questionSource": config.QUESTION_SOURCE}
 
 
-@app.get("/topics")
+@app.get("/topics", dependencies=protected)
 def topics():
     counts: dict = {}
     for q in state["bank"].values():
@@ -63,7 +72,7 @@ def topics():
     return {"topics": counts}
 
 
-@app.post("/questions")
+@app.post("/questions", dependencies=protected)
 def questions(req: QuestionsReq):
     if req.subject not in config.SUBJECT_MODEL_TYPES:
         raise HTTPException(400, f"No question bank for subject '{req.subject}'.")
@@ -77,7 +86,7 @@ def questions(req: QuestionsReq):
     return {"questions": out, "source": "model" if use_model else "bank", "modelState": llm.status()["state"]}
 
 
-@app.post("/score")
+@app.post("/score", dependencies=protected)
 def score(req: ScoreReq):
     result = state["scorer"].score_session(
         req.subject, [i.model_dump() for i in req.items], req.candidate_ids, use_model=req.use_model
@@ -85,7 +94,7 @@ def score(req: ScoreReq):
     return result
 
 
-@app.post("/generate")
+@app.post("/generate", dependencies=protected)
 def generate(req: GenerateReq):
     if not llm.is_loaded():
         raise HTTPException(503, f"Model not loaded (state: {llm.status()['state']}).")

@@ -59,6 +59,18 @@ export const SESSION_STATUS = {
   INTERRUPTED: "interrupted",
 };
 
+// Where a session's replay timeline came from (InterviewSession.replay.source).
+export const REPLAY_SOURCES = {
+  VAPI: "vapi", // VAPI call artifact: recording + exact speaker timestamps
+  CLIENT: "client", // turn timings captured in the browser during the call
+  ESTIMATED: "estimated", // rebuilt from the saved transcript (no timings stored)
+};
+
+export const TRANSCRIPT_ROLES = {
+  ASSISTANT: "assistant",
+  USER: "user",
+};
+
 export const AUTH_PROVIDERS = {
   LOCAL: "local",
   GOOGLE: "google",

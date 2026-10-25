@@ -46,3 +46,39 @@ export const toTranscriptPairs = (entries) => {
   close()
   return pairs
 }
+
+// Average speaking pace, used to estimate when a final segment started
+// (VAPI's web events only tell us when it was finalised).
+const WORDS_PER_SECOND = 2.5
+
+/**
+ * Speaker timeline for session replay: { role, text, startSec, endSec } in
+ * seconds from the call start. Each final segment's arrival time is its end;
+ * its start is estimated from its length, never before the previous turn.
+ * Returns [] when any segment lacks a timestamp (restored from the server) so
+ * a partial timeline never overwrites a complete one.
+ * @param {{ role: string, transcript: string, at?: number }[]} entries
+ * @param {number|null} callStartAt - epoch ms of call-start
+ */
+export const toReplayTurns = (entries, callStartAt) => {
+  if (!callStartAt) return []
+  const spoken = entries.filter((e) => e.transcript?.trim())
+  if (!spoken.length || spoken.some((e) => typeof e.at !== "number")) return []
+
+  const turns = []
+  let previousEnd = 0
+  for (const entry of spoken) {
+    const text = entry.transcript.trim()
+    const endSec = Math.max(previousEnd, (entry.at - callStartAt) / 1000)
+    const words = text.split(/\s+/).length
+    const startSec = Math.max(previousEnd, endSec - words / WORDS_PER_SECOND)
+    turns.push({
+      role: entry.role,
+      text,
+      startSec: Math.round(startSec * 10) / 10,
+      endSec: Math.round(endSec * 10) / 10,
+    })
+    previousEnd = endSec
+  }
+  return turns
+}

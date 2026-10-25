@@ -1,8 +1,8 @@
-# SmartPrep — User Guide (60% Milestone)
+# SmartPrep — User Guide (100% Milestone)
 
 SmartPrep is an AI mock-interview coach. A candidate picks an interview type, a persona and a difficulty, holds a live **voice** interview with an AI interviewer, and gets a **Report Card** with relevance, keyword-coverage and fluency scores.
 
-This guide explains how to install and run the whole project, what was added in the 60% iteration, how the **Database (DBMS)** subject and its fine-tuned model work, and what is still missing.
+This guide explains how to install and run the whole project, how to use every screen, how the **Database (DBMS)** subject and its fine-tuned model work, what each milestone delivered, and the known limitations. To put the app online, follow `DEPLOYMENT.md`.
 
 ---
 
@@ -147,20 +147,22 @@ Open <http://localhost:5173>.
 ## 5. Using the app
 
 1. **Register / log in** (email + password, or Google/GitHub if OAuth is configured).
-2. **Profile** — fill in academic background, target roles and preferred domains (Database is now one of them).
+2. **Profile** — fill in academic background, target roles and preferred domains.
 3. **New Interview** → choose:
-   1. **Interview type** — HR/Behavioral, Python, System Design, Web Development or **Database (DBMS)** *(new, marked "Fine-tuned model")*
+   1. **Interview type** — HR/Behavioral, Python, System Design, Web Development or **Database (DBMS)** *(marked "Fine-tuned model")*
    2. **Persona** — Strict, Friendly or Technical
-   3. **Difficulty** — Easy, Medium or Hard *(new)*
+   3. **Difficulty** — Easy, Medium or Hard
 4. **Begin Interview** — allow microphone access. The AI speaks, you answer out loud, and the live transcript fills in.
    - For **Database**, the banner shows the 5 questions' topics chosen by the model service; the interviewer asks exactly those questions (plus at most one follow-up each).
-   - Open **Coding Workspace** if you are asked to write code or SQL; pick a language, paste/type your code, **Submit Code** to get a review.
+   - Open **Coding Workspace** if you are asked to write code or SQL: pick a language, write your code in the highlighted editor, **Submit Code**. The review appears in the panel and the interviewer comments on it out loud.
 5. **End Interview** (or let the 10-minute limit end it) → **View Report Card**:
    - overall score gauge, relevance / keyword / fluency bars,
    - areas to improve and strengths,
    - per-question breakdown with your answer, feedback, covered/missing key points and the **reference answer** (Database subject),
-   - **Re-score** button (useful after retraining the model).
-6. **Dashboard** — real session count, average score, sessions this week, progress per subject, and the recent-session list (click to open a report).
+   - **Replay** and **Re-score** buttons.
+6. **Replay** — plays the interview back. With a recording (captured automatically about a minute after the call), you hear the audio; otherwise the transcript plays on its own timeline. The line being spoken is highlighted; click any line to jump to it; change speed (1×–2×); keyboard: Space = play/pause, ← / → = 5 seconds.
+7. **History** (top menu) — every session, filterable by interview type and status, newest or oldest first, 10 per page. Each row opens the Report or Replay; the bin icon deletes a session (asks you to confirm).
+8. **Dashboard** — sessions, average / best score, improvement (your last 3 sessions vs your first 3), day streak, minutes practised, this week; a **score trend** chart (filter by type, switch to sub-scores, click a point to open that report); **progress by subject**; **weekly activity**; and **what to practise next** (weak areas that keep recurring).
 
 ---
 
@@ -195,26 +197,14 @@ Scoring
 
 ---
 
-## 7. ⚠️ The fine-tuned model — you need to retrain it
+## 7. The fine-tuned model
 
-I checked the adapter you provided (`adapter_model.safetensors`): **all 72 `lora_B` weight matrices are exactly zero**. LoRA starts `B` at zero and only training changes it, so this adapter never learned anything — the model behaves exactly like plain FLAN-T5. The usual cause is training T5 with `fp16=True` in Colab (T5 overflows in fp16 and every update step is silently skipped), or saving before `trainer.train()` ran.
+The model service loads the merged fine-tuned FLAN-T5 from `smart_prep_Model/` (`config.json`, `model.safetensors`, tokenizer files). The earlier problem with an untrained LoRA adapter was resolved on 2026-10-01 — no retraining is needed.
 
-The integration code has been verified against this exact adapter: it loads it and attaches all 144 LoRA tensors to a FLAN-T5-Base-shaped model. Only the weights inside need retraining.
-
-**How to retrain (about 30–40 minutes on a free Colab T4):**
-
-1. Open <https://colab.research.google.com> → *Upload* → `smartprep-model-service/training/train_flan_t5_dbms.ipynb`.
-2. *Runtime → Change runtime type → T4 GPU*.
-3. *Runtime → Run all*. When asked, upload `smartprep-model-service/training/smartprep_dbms_dataset.zip`.
-4. Watch step 7 — it prints `OK — the adapter learned something.` (it stops with an error if the weights are still zero).
-5. Step 9 downloads `flan_t5_smartprep_model.zip`. Unzip it and **replace** the folder `smartprep-model-service/models/flan_t5_smartprep_model`.
-6. Restart the model service. `/health` should show `"state": "loaded"`. New reports will show "Fine-tuned model used" and a "Fine-tuned model grade: x/10" per question. Use **Re-score** on old reports.
-
-The notebook trains two tasks with **exactly** the prompts in `prompts.json`:
-- grading: `Evaluate the candidate's answer ... Question / Ideal answer / Candidate answer ...` → `Quality: Good | Score: 7/10 | Feedback: ...`
-- question writing: `Generate a medium database interview question about Indexing.` → a question
-
-If you train with your own notebook instead, edit `prompts.json` so the prompts match your training input exactly. You can test prompts at <http://localhost:8000/docs> → `POST /generate`.
+- Check it: <http://localhost:8000/health> → `"model": {"state": "loaded"}` (it shows `loading` for the first minute after start).
+- Reports for Database interviews show **"Fine-tuned model used"** and a **"Fine-tuned model grade: x/10"** line per question.
+- For deployment the weights are uploaded to a Hugging Face model repo and the service loads them with `MODEL_REPO` (see `DEPLOYMENT.md` §2).
+- Prompt formats are in `smartprep-model-service/prompts.json` and must match the training format. Test prompts at <http://localhost:8000/docs> → `POST /generate`.
 
 ---
 
@@ -233,8 +223,13 @@ Backend (all under `/api`, JWT required except health):
 | `POST /interviews/:id/code` | **new** — submit code `{ code, language, question? }` → review |
 | `GET /reports/:sessionId` | **new** — report card (generated on demand if missing) |
 | `POST /reports/:sessionId/regenerate` | **new** — re-score a session |
+| `GET /interviews?type=&status=&sort=&page=&limit=` | **100%** — filters + pagination; returns `{ sessions, total, page, pages }` |
+| `DELETE /interviews/:id` | **100%** — delete a session with its transcript, report and code |
+| `GET /interviews/:id/replay` | **100%** — replay timeline `{ source, recordingUrl, durationSec, turns[] }` |
+| `POST /interviews/:id/transcript` | **100%** — also accepts `turns[]` (speaker timings) and `durationSec` (call length) |
+| `GET /progress` | **100%** — dashboard analytics (totals, timeline, per type, activity, weak areas) |
 
-Model service (`http://localhost:8000`): `GET /health`, `GET /topics`, `POST /questions`, `POST /score`, `POST /generate` (see `/docs`).
+Model service (`http://localhost:8000`): `GET /health`, `GET /topics`, `POST /questions`, `POST /score`, `POST /generate` (see `/docs`). When `API_KEY` is set, all but `/health` need the `X-API-Key` header.
 
 Database changes (Mongoose, backward compatible — old documents still load):
 - `InterviewSession`: `+difficulty`, `+questionPlan[]`, `+questionSource`
@@ -242,6 +237,7 @@ Database changes (Mongoose, backward compatible — old documents still load):
 - `ReportCard`: `+strengths`, `+engine`, `+modelUsed`, timestamps; `perQuestion` gained `answer`, `topic`, `overall`, `modelScore`, `idealAnswer`, `coveredKeywords`, `missingKeywords`
 - `CodeSubmission`: `+question`, `+score`, `+reviewer`
 - Interview type enum: `+database`
+- **100%:** `InterviewSession` `+replay { source, recordingUrl, durationSec, turns[], capturedAt }`
 
 ---
 
@@ -250,7 +246,7 @@ Database changes (Mongoose, backward compatible — old documents still load):
 | # | Feature (build plan) | Status |
 |---|---|---|
 | 10 | Dynamic questioning: difficulty levels, persona tone, question plan injected into the VAPI prompt, adaptive follow-ups, interruption handling instructions | ✅ done |
-| 11 | Subject model + FastAPI routing — **Database (DBMS)** subject on fine-tuned FLAN-T5, graceful fallback | ✅ done (model needs retraining — Section 7) |
+| 11 | Subject model + FastAPI routing — **Database (DBMS)** subject on fine-tuned FLAN-T5, graceful fallback | ✅ done |
 | 12 | Live coding workspace — editor panel, 4 languages, GPT-4o review (or offline check), saved as `CodeSubmission` | ✅ done |
 | 13 | Analytics & scoring engine — NLTK keyword coverage, TF-IDF relevance vs ideal answer, fluency (pace + fillers), composite → `ReportCard` | ✅ done |
 | 14 | Report Card UI (gauge, bars, per-question breakdown, weak areas) + Dashboard v1 (stats, per-subject progress, session list) | ✅ done |
@@ -266,22 +262,39 @@ Database changes (Mongoose, backward compatible — old documents still load):
 - [ ] Dashboard shows the session with its score
 - [ ] Coding Workspace → submit code → review appears
 - [ ] Stop the model service → new Database interview still starts (GPT-4o) and the report says "Basic scorer"
-- [ ] After retraining: `/health` model state `loaded` → report shows "Fine-tuned model used"
+- [ ] `/health` model state `loaded` → report shows "Fine-tuned model used"
 
 ---
 
-## 10. What is still missing / known limitations
+## 9b. 100% milestone — what was built
 
-1. **The fine-tuned model must be retrained** (Section 7). Until then Database scoring uses the dataset engine only.
-2. **SRS vs code mismatch:** the updated SRS describes an **OOP** track with the fine-tuned model, but the code has **Web Development** and now **Database**. Either update the SRS/SDD to say *Database (DBMS)* is the fine-tuned subject, or add OOP later with the same pattern (add the type to `SUBJECT_MODEL_TYPES` + an OOP question bank in the model service).
-3. **Non-Database subjects have no reference answers**, so their relevance/keyword scores are heuristic (overlap with the question + domain vocabulary). Adding question banks for them would make scoring as reliable as Database.
-4. **Fluency pace is an estimate** from transcript timestamps (it includes thinking pauses). Word-level timings from VAPI/Deepgram would be more accurate.
-5. **Scores are calibrated on a synthetic dataset**; validate with real candidates' answers (see the dataset notes).
-6. **Code editor is a plain textarea** (no syntax highlighting — the project's dependency rules don't include an editor library) and the code is not executed; full review needs `GEMINI_API_KEY`.
-7. **Not verified by me:** live VAPI voice call, MongoDB round-trip, OAuth logins (see checklist above).
-8. **100% milestone items not started:** session replay with synced transcript, score-trend charts over time, Flutter mobile app, deployment (Vercel/Render/Atlas + model server), automated integration tests, final report.
-9. The frontend bundle is ~820 KB (mostly the VAPI SDK) — Vite warns about it; code-splitting is a later optimization.
-10. Nothing is committed to git yet — commit before your next change.
+| # | Feature | Status |
+|---|---|---|
+| 15 | Progress tracking (score trend chart, per-subject trends, weekly activity, streak, improvement, recurring weak areas), **History** page (filters, pagination, delete) and **Replay** (recording + synchronised transcript) | ✅ done |
+| 16 | Flutter mobile app (optional) | ⏸ deferred — the website is finished first |
+| 17 | 57 automated tests + GitHub Actions CI, production hardening (rate limiting, CORS, security headers, model-service API key), deployment setup (`DEPLOYMENT.md`, Vercel / Render / Atlas / Hugging Face, Docker), final report chapters 5–7 | ✅ done |
+| — | Leftovers from 60%: syntax-highlighted code editor, spoken code-review feedback | ✅ done |
+
+**Run the tests:** `cd interview-buddy-backend && npm test` (needs MongoDB running; uses a separate `smartprep_test` database) and `cd interview-buddy-frontend && npm run lint && npm test && npm run build`.
+
+**Please check on your machine:**
+- [ ] Hold a short new interview → open **Replay** about a minute later → it says *Audio replay* and the highlighted line follows the voice
+- [ ] Submit code during a live interview → the interviewer mentions the review out loud
+- [ ] Dashboard charts and History match your sessions
+- [ ] Deploy with `DEPLOYMENT.md` and run its smoke test (§7)
+
+---
+
+## 10. Known limitations
+
+1. **Flutter mobile app** not started (deferred by choice).
+2. **Not deployed yet** — everything needed is in `DEPLOYMENT.md`, but it needs your own Vercel / Render / MongoDB Atlas / Hugging Face accounts.
+3. **Audio replay depends on VAPI**: the recording is copied within a minute of the call ending. Sessions recorded before this release replay as text only (with estimated timings). VAPI keeps call history for 14 days on the current plan.
+4. **Non-Database subjects have no reference answers** — they are graded by Gemini (key points + relevance + grade); without Gemini they fall back to heuristic scoring.
+5. **Fluency pace is an estimate** from transcript timing (it includes thinking pauses).
+6. **Scores are calibrated on a synthetic dataset**; validating with real candidates' answers would strengthen them.
+7. **Code is reviewed, not executed** (sandboxed execution was out of scope).
+8. Free hosting tiers sleep when idle (first request after a pause is slow) — open the site a minute before a demo.
 
 ---
 

@@ -48,9 +48,27 @@ TEST THE MODEL INTEGRATION
    "AI-graded (Gemini)" badge and an "AI grade: x/10" line per question.
    (If Gemini is unavailable they fall back to "SmartPrep scoring engine".)
 
-Backend unit tests (transcript cleaning):
+8. Replay: open a finished interview -> Replay. New interviews get the call
+   recording about a minute after they end ("Audio replay"); older ones replay
+   the transcript on an estimated timeline.
+9. History (top menu): filter, page through and delete sessions.
+   Dashboard: score trend chart, progress by subject, weekly activity.
+
+AUTOMATED TESTS
+---------------
+Backend (MongoDB must be running; uses a separate "smartprep_test" database):
      cd interview-buddy-backend
-     npm test
+     npm test                 (unit + API integration, 46 tests)
+Frontend:
+     cd interview-buddy-frontend
+     npm run lint
+     npm test                 (11 tests)
+     npm run build
+
+DEPLOYING
+---------
+See DEPLOYMENT.md (Vercel + Render + MongoDB Atlas + Hugging Face Space),
+or run everything with Docker:  docker compose up --build
 
 TROUBLESHOOTING
 ---------------

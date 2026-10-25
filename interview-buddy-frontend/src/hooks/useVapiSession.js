@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react"
 
 import { vapi } from "@/lib/vapi"
 import { useInterviewStore } from "@/store/useInterviewStore"
-import { toTranscriptPairs } from "@/lib/transcriptMapper"
+import { toReplayTurns, toTranscriptPairs } from "@/lib/transcriptMapper"
 import { saveTranscript, endSession } from "@/api/interview.api"
 import { SESSION_STATUS } from "@/config/constants"
 import { INTERVIEW_MAX_DURATION_SECONDS } from "@/config/assistantConfig"
@@ -34,9 +34,16 @@ export function useVapiSession(sessionId) {
       savedRef.current = true
 
       const { transcript, vapiCallId } = useInterviewStore.getState()
+      const callStartAt = callStartRef.current
 
       try {
-        await saveTranscript(sessionId, toTranscriptPairs(transcript))
+        await saveTranscript(sessionId, {
+          entries: toTranscriptPairs(transcript),
+          // Speaker timings for session replay (the backend upgrades these to
+          // VAPI's exact timestamps + recording once the call is processed).
+          turns: toReplayTurns(transcript, callStartAt),
+          ...(callStartAt ? { durationSec: Math.round((Date.now() - callStartAt) / 1000) } : {}),
+        })
       } catch (err) {
         console.error("[vapi/session] failed to save transcript", err)
         useInterviewStore.getState().setError("Your transcript may not have saved correctly.")
@@ -140,5 +147,22 @@ export function useVapiSession(sessionId) {
     useInterviewStore.getState().setMuted(next)
   }, [])
 
-  return { start, stop, toggleMute }
+  /**
+   * Give the live interviewer extra context mid-call (e.g. a code review) and
+   * let it respond aloud. No-op when no call is running.
+   */
+  const notifyInterviewer = useCallback((content) => {
+    if (useInterviewStore.getState().status !== SESSION_STATUS.IN_PROGRESS) return
+    try {
+      vapi.send({
+        type: "add-message",
+        message: { role: "system", content },
+        triggerResponseEnabled: true,
+      })
+    } catch (err) {
+      console.error("[vapi/session] could not notify the interviewer", err)
+    }
+  }, [])
+
+  return { start, stop, toggleMute, notifyInterviewer }
 }

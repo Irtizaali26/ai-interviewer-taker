@@ -28,7 +28,15 @@ export const config = Object.freeze({
   mongodbUri: process.env.MONGODB_URI,
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? "7d",
-  clientOrigin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
+  // First entry is where OAuth redirects back to; CORS allows every entry
+  // (comma-separated, e.g. the Vercel production + preview URLs).
+  clientOrigin: (process.env.CLIENT_ORIGIN ?? "http://localhost:5173").split(",")[0].trim(),
+  corsOrigins: (process.env.CLIENT_ORIGIN ?? "http://localhost:5173")
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean),
+  // Behind a hosting proxy (Render, Railway, ...) so req.ip is the real client.
+  trustProxy: process.env.TRUST_PROXY === "true" || process.env.NODE_ENV === "production",
   oauthCallbackUrl:
     process.env.OAUTH_CALLBACK_URL ?? "http://localhost:5000/api/auth",
   google: {
@@ -45,6 +53,16 @@ export const config = Object.freeze({
   modelService: {
     url: (process.env.MODEL_SERVICE_URL ?? "http://localhost:8000").replace(/\/+$/, ""),
     timeoutMs: process.env.MODEL_SERVICE_TIMEOUT_MS ? Number(process.env.MODEL_SERVICE_TIMEOUT_MS) : 60000,
+    // Must match the model service's API_KEY when it is deployed publicly.
+    apiKey: process.env.MODEL_SERVICE_API_KEY ?? "",
+  },
+  // VAPI server API (private key). Optional — used after a call ends to copy
+  // the recording link + exact speaker timestamps for session replay.
+  vapi: {
+    privateKey: process.env.VAPI_PRIVATE_KEY ?? "",
+    apiUrl: (process.env.VAPI_API_URL ?? "https://api.vapi.ai").replace(/\/+$/, ""),
+    // How many days of call history the VAPI plan keeps (14 on the current plan).
+    historyDays: process.env.VAPI_HISTORY_DAYS ? Number(process.env.VAPI_HISTORY_DAYS) : 14,
   },
   gemini: {
     apiKey: process.env.GEMINI_API_KEY ?? "",
