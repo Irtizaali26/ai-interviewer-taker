@@ -4,7 +4,7 @@
 >
 > Read it top to bottom once. Then keep it open as a map while you read the actual code.
 >
-> **Project status:** this guide describes the **finished web application (100% milestone)** — all three phases are built: accounts and profiles, live voice interviews, the fine-tuned Database model, AI scoring and report cards, the coding workspace, progress tracking with charts, session replay, automated tests and deployment. The optional Flutter mobile app is deliberately not started yet (see Section 20).
+> **Project status:** this guide describes the **finished project (100% milestone)** — accounts and profiles, live voice interviews, the fine-tuned Database model, AI scoring and report cards, the coding workspace, progress tracking with charts, session replay, automated tests, deployment, and the **Android app** (Section 19).
 
 ---
 
@@ -28,9 +28,10 @@
 16. [Styling System — Tailwind + Design Tokens](#16-styling-system--tailwind--design-tokens)
 17. [Full Request Lifecycle — Tracing One Login From Click to Database](#17-full-request-lifecycle--tracing-one-login-from-click-to-database)
 18. [Testing — How We Know It Works](#18-testing--how-we-know-it-works)
-19. [Running It Locally and Deploying It](#19-running-it-locally-and-deploying-it)
-20. [Where the Project Stands](#20-where-the-project-stands)
-21. [Glossary](#21-glossary)
+19. [The Android App (Flutter)](#19-the-android-app-flutter)
+20. [Running It Locally and Deploying It](#20-running-it-locally-and-deploying-it)
+21. [Where the Project Stands](#21-where-the-project-stands)
+22. [Glossary](#22-glossary)
 
 ---
 
@@ -605,7 +606,7 @@ save Report Card"]
     DashboardAgain --> NewInterview
 ```
 
-Every step in this diagram is built.
+Every step in this diagram is built — on the website and in the Android app.
 
 ---
 
@@ -833,6 +834,8 @@ A replay is a **timeline**: a list of turns `{ role, text, startSec, endSec }` p
 | `client` | During the call, the browser notes when each speech segment arrived; start times are estimated from its length. Saved with the transcript. | Good, text only |
 | `estimated` | For sessions recorded before replay existed: rebuilt from the saved Q/A pairs at an average speaking pace (2.5 words/second). | Approximate, text only |
 
+> **Audio needs a readable recording link.** On the current VAPI account the recordings are written to a private Cloudflare R2 bucket, so the links can't be played (HTTP 400) and replay uses the exact VAPI timestamps with the text only. Making that bucket public — or letting VAPI use its default storage — turns audio on without any code change.
+
 The Replay page's **clock** (`useReplayPlayback`) is the `<audio>` element when there's a recording, or a virtual timer otherwise (it also takes over automatically if the recording link has expired). Many times a second, `activeTurnIndex(turns, time)` — a binary search in `lib/replay.js` — finds the line being spoken, which is highlighted and kept in view. You can click any line to jump there, scrub the timeline (interviewer and candidate segments are drawn in different colours), change speed (1×–2×), and use Space / ← / → shortcuts.
 
 ---
@@ -963,7 +966,102 @@ Why each step exists:
 
 ---
 
-## 19. Running It Locally and Deploying It
+## 19. The Android App (Flutter)
+
+SmartPrep also has an **Android app** in `smartprep-mobile/`. It is a fourth client-side application with the same features as the website — and it is important to understand what it is *not*: it has **no database of its own and no backend of its own**. It calls the exact same Express API as the website, so one account, one history and one set of report cards are shared between web and phone.
+
+```mermaid
+flowchart LR
+    Web["Website
+React (browser)"] -- "REST + JWT" --> API["Express API"]
+    App["Android app
+Flutter"] -- "REST + JWT" --> API
+    API --> DB[("MongoDB")]
+    Web -. "voice (public key)" .-> VAPI["VAPI"]
+    App -. "voice (public key)" .-> VAPI
+```
+
+### 19.1 Flutter in one paragraph
+
+**Flutter** is Google's toolkit for building mobile apps from one codebase in the **Dart** language. Like React, the screen is built from small reusable **widgets** that re-draw when data changes; unlike React, Flutter draws every pixel itself, so the app looks the same on every Android phone. If you know React, the translation is roughly:
+
+| Website (React) | App (Flutter) |
+|---|---|
+| Component (`.jsx`) | Widget (`.dart`) |
+| Zustand store | **Riverpod** provider / Notifier |
+| axios + `src/api/` | **dio** + `features/*/data/*_api.dart` |
+| React Router | **go_router** |
+| Tailwind tokens in `index.css` | `AppColors` + `AppTheme` (same colours, converted from oklch to hex) |
+| Recharts | **fl_chart** |
+| `@vapi-ai/web` | `daily_flutter` (the WebRTC library VAPI calls run on) |
+| `sessionStorage` token | **flutter_secure_storage** (Android Keystore, encrypted) |
+
+### 19.2 Folder structure
+
+```
+smartprep-mobile/lib/
+├── main.dart                 entry point (Riverpod + theme + router)
+├── core/                     shared plumbing — used by every feature
+│   ├── api/                  ApiClient: base URL, JWT header, {success,data} unwrapping, readable errors, 401 → logout
+│   ├── config/               env (build-time settings), constants (mirror the website's), icons per type/persona
+│   ├── router/               routes, login redirects, bottom navigation bar
+│   ├── storage/              secure token storage; settings (server address, theme)
+│   ├── theme/                colours + Material theme
+│   └── widgets/              AppCard, ScoreBar, ScoreGauge, pills, empty/error/loading states, top bar
+└── features/                 one folder per feature, same pages as the website
+    ├── auth/  dashboard/  interview/  report/  history/  replay/  profile/
+    └── (each one)  data/ → providers/ → screens/ + widgets/
+```
+
+The one-direction rule is the same as on the website: **screens never make HTTP calls**. A screen reads a Riverpod provider; the provider calls an `*_api.dart` class; only `ApiClient` knows about HTTP.
+
+### 19.3 How the phone finds the backend
+
+On a phone, `localhost` means *the phone itself*. So the app needs the PC's **Wi-Fi address** (e.g. `http://192.168.1.9:5000/api`). Three ways to set it:
+
+1. `run-mobile.ps1` detects the PC's IP and passes it at build time (`--dart-define=API_URL=...`).
+2. The **Server settings** sheet on the login screen (server icon, top right) changes it at runtime and has a **Test connection** button that calls `/api/health`.
+3. After deployment it is simply the Render HTTPS URL.
+
+The Android emulator uses the special address `10.0.2.2`, which always means "the PC running the emulator".
+
+### 19.4 The voice interview on Android
+
+The website uses VAPI's browser SDK. VAPI also publishes a Flutter SDK, but while building the app we found it **requires response fields that an inline ("transient") assistant does not return** — exactly the kind of assistant SmartPrep uses, since the prompt is built per session. So the app has its own small client, `features/interview/services/voice_client.dart`, that follows the same protocol:
+
+1. Ask for **microphone permission**.
+2. `POST https://api.vapi.ai/call/web` with the public key and the assistant config → receive the call `id` and a Daily **room URL**.
+3. **Join** the room with `daily_flutter` (WebRTC audio) and switch to the **speakerphone**.
+4. Listen to the room's **app messages**: `"listening"` (call started), `speech-update` (interviewer speaking or not), `transcript` (final speech-to-text), and leave events (call ended).
+
+`assistant_config.dart` is a line-by-line port of the website's `assistantConfig.js` (same persona tone, difficulty, domain lock, question plan, 10-minute cap and recording), and `transcript_mapper.dart` is a port of `transcriptMapper.js`, so a phone interview is saved and scored exactly like a web one — including the replay timeline and the VAPI call id that lets the backend copy the recording.
+
+`LiveInterviewController` (a Riverpod Notifier) owns one call: it saves the transcript and ends the session **exactly once** — when you press End, when the 10-minute cap is reached, when the connection drops (`interrupted`) or when you leave the screen mid-call (the screen also asks "End the interview?" first).
+
+### 19.5 Google / GitHub login on the phone
+
+The app opens the backend's `/api/auth/google?client=mobile` in a browser tab. The backend remembers `client=mobile` in a short-lived cookie and, after Google/GitHub, redirects to the app's own link `smartprep://oauth?token=...` instead of the website. Android hands that link back to the app (`flutter_web_auth_2`), which stores the token. The return address is fixed in the backend config — never taken from the request — so it can't be abused as an open redirect.
+
+Because Google only accepts `localhost` for non-HTTPS callbacks, phone OAuth works with the **deployed** backend; with the local backend use email + password.
+
+### 19.6 Running and testing
+
+```bash
+# from the project folder, with the backend running (start-dev.bat):
+.\run-mobile.ps1            # your phone (USB debugging on, same Wi-Fi)
+.\run-mobile.ps1 -Emulator  # Android emulator
+.\run-mobile.ps1 -Release   # build an installable APK
+
+# in smartprep-mobile/
+flutter analyze             # static checks
+flutter test                # unit tests + full-app widget tests against a fake backend
+```
+
+The widget tests start the **real app** — router, screens, providers — but replace the HTTP layer with a fake that returns canned API responses, then tap through login, dashboard, history (including delete), interview setup, report card and replay.
+
+---
+
+## 20. Running It Locally and Deploying It
 
 ### 19.1 Locally (three terminals)
 
@@ -1013,20 +1111,20 @@ Step-by-step instructions, including every environment variable, are in **`DEPLO
 
 ---
 
-## 20. Where the Project Stands
+## 21. Where the Project Stands
 
 | Phase | Delivered |
 |---|---|
 | **30%** | SRS/SDD and diagrams · React + Express foundations · MongoDB schemas · email/password + Google/GitHub login · Profile · Interview setup · basic VAPI voice call with transcript saving |
 | **60%** | Persona + difficulty-tuned interviewer with follow-ups and interruption handling · **fine-tuned DBMS model** + FastAPI service + question bank · coding workspace with AI review · NLP scoring engine · transcript segmentation · Gemini grading for open types · Report Card · Dashboard v1 |
 | **100%** | **Progress tracking** (score trend, per-subject trends, weekly activity, streak, improvement, recurring weak areas) · **History** (filters, pagination, delete) · **Replay** (recording + synced transcript, three timeline sources) · syntax-highlighted editor + spoken code feedback · error boundary, 404 page, lazy-loaded pages · rate limiting and production hardening · **57 automated tests** + CI · Docker, Vercel, Render and Hugging Face deployment setup · final report chapters |
-| **Next (optional)** | Flutter mobile app (Module 8) — intentionally postponed until the web app is signed off |
+| **100% (mobile)** | **Android app** (Flutter): every website feature on the phone — login (incl. Google/GitHub via deep link), dashboard charts, interview setup, **live voice interview**, coding workspace, report card, history, replay, profile — against the same API; unit + full-app widget tests |
 
 For the exact, feature-by-feature record of what was built and how each part was verified, read `context/progress-tracker.md` — it's the most current source of truth.
 
 ---
 
-## 21. Glossary
+## 22. Glossary
 
 | Term | Plain-English meaning |
 |---|---|
@@ -1065,6 +1163,11 @@ For the exact, feature-by-feature record of what was built and how each part was
 | **Env var** | A configuration value (URL, API key) kept outside the code in `.env` |
 | **Unit / integration test** | A test of one function in isolation / of several parts working together |
 | **CI (Continuous Integration)** | Running all tests automatically on every push (GitHub Actions) |
+| **Flutter / Dart** | Google's toolkit for mobile apps / the language it uses |
+| **Widget (Flutter)** | A piece of UI in Flutter — the equivalent of a React component |
+| **Riverpod** | The state-management library of the Android app (the equivalent of Zustand) |
+| **Deep link** | A URL like `smartprep://oauth` that opens an app instead of a web page |
+| **Emulator** | A virtual Android phone running on the PC |
 | **Docker / container** | Packaging an app with everything it needs so it runs the same anywhere |
 
 ---

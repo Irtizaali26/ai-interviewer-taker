@@ -55,6 +55,11 @@ process.env.MODEL_SERVICE_URL = "http://127.0.0.1:9"; // nothing listens here â†
 process.env.MODEL_SERVICE_TIMEOUT_MS = "2000";
 process.env.GEMINI_API_KEY = "";
 process.env.VAPI_PRIVATE_KEY = "fake-vapi-key";
+// Deterministic OAuth config (the real provider is never contacted).
+process.env.GOOGLE_CLIENT_ID = "test-google-client";
+process.env.GOOGLE_CLIENT_SECRET = "test-google-secret";
+process.env.CLIENT_ORIGIN = "http://web.test";
+process.env.MOBILE_OAUTH_REDIRECT = "smartprep://oauth";
 process.env.VAPI_API_URL = `http://127.0.0.1:${fakeVapi.address().port}`;
 
 const mongoose = (await import("mongoose")).default;
@@ -396,6 +401,35 @@ describe("SmartPrep API (integration)", { skip: !available }, () => {
     res = await call("GET", "/does-not-exist");
     assert.equal(res.status, 404);
     assert.equal(res.body.success, false);
+  });
+
+  test("OAuth returns to the app's deep link only when started by the app", async () => {
+    const start = async (query = "") => {
+      const res = await fetch(`${base}/auth/google${query}`, { redirect: "manual" });
+      const cookies = res.headers.getSetCookie().map((c) => c.split(";")[0]);
+      return { res, cookies };
+    };
+    const callback = async (cookies, state) => {
+      const res = await fetch(`${base}/auth/google/callback?code=x&state=${state}`, {
+        redirect: "manual",
+        headers: { cookie: cookies.join("; ") },
+      });
+      return res.headers.get("location");
+    };
+
+    // Started by the Android app: remembered, and failures come back to smartprep://oauth.
+    let { res, cookies } = await start("?client=mobile");
+    assert.equal(res.status, 302);
+    assert.match(res.headers.get("location"), /^https:\/\/accounts\.google\.com\//);
+    assert.ok(cookies.includes("oauth_client=mobile"));
+    let location = await callback(cookies, "wrong-state");
+    assert.equal(location, "smartprep://oauth?error=invalid_state");
+
+    // Started by the website: unchanged, returns to the web app.
+    ({ res, cookies } = await start());
+    assert.ok(!cookies.includes("oauth_client=mobile"));
+    location = await callback(cookies, "wrong-state");
+    assert.equal(location, "http://web.test/oauth/callback?error=invalid_state");
   });
 
   test("credential endpoints are rate limited", async () => {

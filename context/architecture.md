@@ -1,6 +1,6 @@
 # Architecture
 
-SmartPrep is two separate applications that talk only over a REST API: a **Vite + React SPA** (`interview-buddy-frontend`) and a **Node + Express + Mongoose API** (`interview-buddy-backend`). There is no fullstack framework, no SSR, and no shared runtime. Keep the boundary between them strict.
+SmartPrep's main clients are two separate applications that talk only over a REST API (a third, the Android app in `smartprep-mobile/`, uses the same API — see the section at the end): a **Vite + React SPA** (`interview-buddy-frontend`) and a **Node + Express + Mongoose API** (`interview-buddy-backend`). There is no fullstack framework, no SSR, and no shared runtime. Keep the boundary between them strict.
 
 ---
 
@@ -499,3 +499,37 @@ Rules the AI agent must never violate:
 - Web Development track question generation/scoring routes to the fine-tuned model; all other domains route to GPT-4o. This branch lives in `interview.service`, nowhere else.
 - Enums (interview types, personas, statuses, roles) are defined once in `src/constants/` (backend) and `src/config/constants.js` (frontend) — never inline string literals.
 - Do not scaffold Flutter/mobile unless explicitly requested — it is a later/optional deliverable.
+
+---
+
+## Android App (smartprep-mobile)
+
+Flutter (Dart), Android only. A pure API client — no database access, no secrets beyond the VAPI **public** key.
+
+```
+smartprep-mobile/lib/
+├── main.dart                 ProviderScope (retry disabled) + MaterialApp.router
+├── core/
+│   ├── api/                  ApiClient (dio): base URL from settings, JWT header, {success,data} unwrap, ApiException, 401 → logout
+│   ├── config/               env.dart (--dart-define API_URL / VAPI_PUBLIC_KEY), constants.dart (mirror of the web), interview_meta.dart
+│   ├── router/               go_router: auth redirect (restoring → splash, logged out → login), StatefulShellRoute bottom nav
+│   ├── storage/              token_storage (flutter_secure_storage), settings_storage (server URL, theme)
+│   ├── theme/                AppColors (oklch tokens → hex), AppPalette (light/dark), AppTheme
+│   └── widgets/              AppCard, ScoreBar/Gauge, pills, states, BrandAppBar
+└── features/<auth|dashboard|interview|report|history|replay|profile>/
+    ├── data/                 models + *_api.dart (the only HTTP callers)
+    ├── providers/            Riverpod 3 Notifiers / FutureProviders
+    ├── services/             pure logic (assistant_config, transcript_mapper, replay_math, voice_client)
+    └── screens/ widgets/
+```
+
+| Concern | Website | Android |
+|---|---|---|
+| State | Zustand | Riverpod 3 |
+| HTTP | axios `src/api/` | dio `features/*/data/*_api.dart` |
+| Routing | React Router | go_router |
+| Charts | Recharts | fl_chart |
+| Code editor | react-simple-code-editor + Prism | re_editor + re_highlight |
+| Voice | `@vapi-ai/web` | own `VoiceCall` on `daily_flutter` (VAPI web-call protocol) |
+| Token | sessionStorage | flutter_secure_storage |
+| OAuth return | `/oauth/callback?token=` | `smartprep://oauth?token=` (backend `?client=mobile`) |

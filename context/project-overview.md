@@ -45,7 +45,7 @@ This is the current, correct stack. It supersedes any Next.js / TypeScript / Flu
 
 The frontend and backend are **two separate applications** in two separate folders. They communicate only over the REST API. There is no server-side rendering and no fullstack framework — the frontend is a Vite SPA, the backend is a standalone Express API.
 
-> **Mobile note:** The proposal mentions a Flutter mobile app (Module 8). It is a *later-phase / optional* deliverable and is **not** part of the current React-web-first plan. Do not scaffold Flutter unless explicitly asked.
+> **Mobile note:** The Flutter mobile app (Module 8) was built after the web app, **Android only**, in `smartprep-mobile/`. It talks to the same REST API; see `smartprep-mobile/README.md`.
 
 ---
 
@@ -151,7 +151,7 @@ Top navbar only. No sidebar. Items: **Dashboard · New Interview · Profile**. F
 
 ### 100% Milestone — ✅ built (web)
 - ✅ Dashboard & progress tracking + History + Replay (Module 6).
-- ⏸ Mobile app (Flutter, optional) (Module 8) — deferred by the user until the web app is signed off.
+- ✅ Mobile app (Flutter, **Android**) (Module 8) — `smartprep-mobile/`, all website features incl. the live voice interview.
 - ✅ Integration testing (57 automated tests + CI), deployment setup (`DEPLOYMENT.md`), final report chapters 5–7.
 
 ---

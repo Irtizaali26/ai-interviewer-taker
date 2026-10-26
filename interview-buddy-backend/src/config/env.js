@@ -37,6 +37,9 @@ export const config = Object.freeze({
     .filter(Boolean),
   // Behind a hosting proxy (Render, Railway, ...) so req.ip is the real client.
   trustProxy: process.env.TRUST_PROXY === "true" || process.env.NODE_ENV === "production",
+  // Deep link the Android app registers; OAuth started with ?client=mobile
+  // returns here with ?token=... (or ?error=...).
+  mobileOAuthRedirect: process.env.MOBILE_OAUTH_REDIRECT ?? "smartprep://oauth",
   oauthCallbackUrl:
     process.env.OAUTH_CALLBACK_URL ?? "http://localhost:5000/api/auth",
   google: {

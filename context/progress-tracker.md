@@ -2,7 +2,7 @@
 
 Update this file after every completed feature. Any AI agent reading this should immediately know what is done, what is in progress, and what is next. Use `/remember save` at the end of a working session and `/remember restore` at the start of the next.
 
-All three milestones are built. The web app is feature-complete (100%); the optional Flutter app (feature 16) is intentionally not started until the user asks for it.
+All three milestones are built, including the optional Android app (feature 16).
 
 ---
 
@@ -11,13 +11,14 @@ All three milestones are built. The web app is feature-complete (100%); the opti
 **Phase:** Phase 3 — 100% Milestone (web app complete, 2026-10-25)
 **Last completed:** Feature 15 (progress tracking, history, replay) and Feature 17 (integration testing, CI, deployment setup, final report chapters 5–7).
 **In progress:** nothing.
-**Next:** deploy with `DEPLOYMENT.md` (needs the user's Vercel / Render / Atlas / Hugging Face accounts), then — only if requested — feature 16 (Flutter app).
+**Next:** run the app on the user's phone (`run-mobile.ps1`), deploy with `DEPLOYMENT.md` (needs the user's accounts), and fix VAPI recording storage if audio replay is wanted.
 
 **History of updates**
 - 2026-09-30 (60%): Features 10–14 — Database (DBMS) subject on the FastAPI model service (fine-tuned FLAN-T5, 1,793-question bank), scoring engine, Report Card, Dashboard v1, coding workspace, difficulty levels.
 - 2026-10-01: the service loads the merged fine-tuned FLAN-T5 from `smart_prep_Model/`; code review moved to Gemini Flash.
 - 2026-10-03: transcript segmentation before scoring (13b); Gemini grading for open interview types (13c).
 - 2026-10-25 (100%): features 15 + 17, below.
+- 2026-10-26: feature 16 — Android app (Flutter), verified on an emulator incl. a live voice call.
 
 ---
 
@@ -121,7 +122,15 @@ All three milestones are built. The web app is feature-complete (100%); the opti
   - [x] **Replay** `/replay/:id` + `GET /api/interviews/:id/replay`: timeline of `{role, text, startSec, endSec}` turns from three sources — `vapi` (recording + exact timestamps copied by `replay.service.captureAfterCall` at +8/20/60 s after `end`, plus one late try on GET while inside the plan's 14-day call-history window), `client` (browser-captured turn timings sent with the transcript), `estimated` (rebuilt from Q/A pairs for pre-replay sessions). Stored on `InterviewSession.replay`. Page: audio or virtual clock (`useReplayPlayback`, falls back automatically if the recording link fails), segment timeline scrubber, synced highlighted transcript (binary-search `activeTurnIndex`), click-to-seek, 1–2× speed, Space/←/→ shortcuts, "follow playback" toggle. Linked from Report, History and the ended Interview screen.
   - [x] VAPI assistant config enables recording (`artifactPlan: { recordingEnabled: true, recordingFormat: "mp3" }`).
   - [x] Verified against the real local database: progress totals/timeline/byType/weak areas, estimated replay of a real HR call, history filters — plus headless Chrome screenshots at 1366px and 390px (no console errors, no horizontal overflow) in dev and in the production build.
-- [ ] 16 Mobile App (Flutter) — optional (Module 8). **Deferred by the user** ("first complete the website, later we will move toward the app"). Do not start until asked.
+- [x] 16 Mobile App (Flutter, Android) — `smartprep-mobile/` (2026-10-26)
+  - [x] **Scope:** every website feature against the same Express API + MongoDB: login/register (same zod-equivalent validation), Google/GitHub via deep link, splash with saved-login restore (Retry / Server settings when the server is unreachable), dashboard (stat tiles, fl_chart score trend with type filter / sub-scores / tap→report, subject progress, weekly activity, focus areas, recent sessions), interview setup, **live voice interview**, coding workspace (re_editor + re_highlight, spoken review), report card (gauge, bars, per-question, key points, re-score), history (filters, sort, infinite scroll, pull-to-refresh, delete), replay (just_audio or virtual clock, segmented timeline, ±10 s, 1–2×, tap-to-seek, follow), profile, light/dark/system theme, launcher icon.
+  - [x] **Architecture:** `lib/core/` (ApiClient on dio with the `{success,data}` contract, json helpers, env via `--dart-define`, constants mirroring the web, go_router with auth redirects + bottom nav, secure token storage, settings, theme converted from the oklch tokens) + `lib/features/<feature>/{data,providers,screens,widgets}` with Riverpod 3.
+  - [x] **Voice:** own client `voice_client.dart` on `daily_flutter` (VAPI's Flutter SDK 0.1.0 casts `assistantId`/`assistantOverrides`/`monitor`/`transport` from the create-call response, which a transient assistant doesn't return). Same protocol: POST /call/web with the public key → join the Daily room → `playable` handshake → app messages (`listening`, `speech-update`, `transcript`). Speakerphone by default. `assistant_config.dart` and `transcript_mapper.dart` are line-by-line ports of the web builders. `LiveInterviewController` persists exactly once (End, 10-min cap, drop → interrupted, leaving the screen; leave confirmation dialog).
+  - [x] **Backend change:** `GET /api/auth/:provider?client=mobile` sets an `oauth_client` cookie; the callback then redirects to the fixed `MOBILE_OAUTH_REDIRECT` (`smartprep://oauth`) instead of the website. Integration test added (47 backend tests).
+  - [x] **Tests:** `flutter analyze` clean; `flutter test` 23 — unit (mapper, replay math, formatting, URL normalising, validators, prompt builder, ApiClient envelope/token/401/errors via a fake dio adapter, model parsing) + 6 full-app widget flows against a fake backend (login validation→dashboard, dashboard analytics, history delete, setup→interview, report expand, replay playback). The widget tests caught 4 real row overflows (fixed with Wrap/Flexible). CI job added.
+  - [x] **Verified on an Android 15 emulator against the real backend + MongoDB:** login, dashboard analytics/charts, history, report card (real Gemini grades), replay playback with highlighting, setup → **live VAPI call** (interviewer spoke, live transcript, End → transcript + `completed` saved, backend captured the VAPI timeline: `replay.source = "vapi"`), profile, dark mode, launcher icon, token survives reinstall.
+  - **Known limitation:** VAPI on this account stores recordings in a **private Cloudflare R2 bucket** — the recording URLs return HTTP 400 without the bucket's credentials (even with the VAPI private key), so web and mobile replay fall back to the timestamped text timeline. Fix on the VAPI side (public bucket/custom domain, or remove the custom storage provider) — no code change needed.
+  - **Needs the user:** run on the physical phone (`run-mobile.ps1`), Google/GitHub sign-in on the phone (needs the deployed HTTPS backend).
 - [x] 17 Integration testing, deployment, final report
   - [x] **Tests: 57 automated.** Backend 46 (`npm test`): 32 unit (segmentation, grading, replay timeline, progress stats) + 14 API integration (`test/api.integration.test.js`: real app on a throwaway `smartprep_test` DB, full journey over HTTP, ownership 404s, cascade delete, rate limit, history validation, and a **fake VAPI server** covering the recording-capture path). Frontend 11 (Vitest: transcript mapper, replay sync, formatting, score bands). Lint + production build clean.
   - [x] **CI**: `.github/workflows/ci.yml` — backend tests against a MongoDB service container, frontend lint/test/build, model-service boot + question-bank smoke test.
@@ -144,7 +153,7 @@ All three milestones are built. The web app is feature-complete (100%); the opti
 
 - Stack is **React + Vite (JavaScript)** frontend and **Node/Express + Mongoose** backend as two separate apps — supersedes the Next.js/TypeScript/Flutter-first descriptions in the older proposal/SRS/SDD.
 - State via **Zustand**; all HTTP through a dedicated **`src/api/`** service layer (axios); UI via **Tailwind v4 + shadcn/ui** using semantic tokens from the existing `index.css` (blue primary + Inter).
-- Flutter mobile app is deferred to Phase 3 / optional — not built during the web-first phases. At 100% the user again chose to finish and sign off the website first.
+- Flutter mobile app was deferred until the website was finished, then built on 2026-10-26 — **Android only** (user decision), same API + database, no direct DB access from the app.
 - **Replay data is copied at call end**, not fetched on demand: the VAPI plan keeps call history for 14 days only.
 - **Model service is hosted on a Hugging Face Docker Space** (needs ~2 GB RAM, more than free Node hosts); weights come from a Hub model repo.
 - **Progress analytics are computed server-side in one endpoint** (`/api/progress`) from a pure, unit-tested function.

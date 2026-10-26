@@ -4,7 +4,7 @@
 
 For each feature: build the UI with local/mock state first and verify it visually, then wire it to the `src/api/` layer and the backend. Every feature must be visible and testable before moving to the next — no invisible backend-only phases where nothing can be checked. Backend foundations (which have no UI) are verified with the health route and a quick request (Postman/curl) before feature work depends on them.
 
-> **Status (2026-10-25):** Phases 1–3 are built for the web app; feature 16 (Flutter) is deferred by the user. `progress-tracker.md` has the per-feature record.
+> **Status (2026-10-26):** Phases 1–3 are built, including feature 16 (Android app, Flutter). `progress-tracker.md` has the per-feature record.
 
 **Phase 1 is the 30% milestone.** Build it exactly as scoped below. Do not pull 60%/100% work forward. Run `/architect` before any feature with real logic (auth, VAPI, session persistence), and `/review` after each.
 
@@ -244,7 +244,7 @@ Build only after Phase 1 is complete and reviewed.
 - Trend lines by interview type; session history; replay with synchronized transcript highlighting.
 - Built as: `GET /api/progress` (pure `computeProgress`), Recharts dashboard, `/history` (filters, pagination, delete), `/replay/:id` (VAPI recording + timestamps captured at call end, browser timings, or estimated timeline).
 
-### 16 Mobile App (Flutter) — optional  (Module 8)  ⏸ deferred by the user
+### 16 Mobile App (Flutter) — optional  (Module 8)  ✅ Android (2026-10-26)
 - Only if time allows and explicitly scoped. Mirrors core web flows against the same REST API.
 
 ### 17 Integration Testing, Deployment & Final Report  ✅

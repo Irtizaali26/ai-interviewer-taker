@@ -13,9 +13,11 @@ SmartPrep is **two separate applications** that communicate only over a REST API
 
 Voice interviews run through **VAPI** (STT → LLM(GPT-4o) → TTS). The **Database (DBMS)** track is backed by a **fine-tuned FLAN-T5 on a separate FastAPI service** (`smartprep-model-service/`); Gemini segments transcripts, grades open interview types and reviews code.
 
-**This is NOT a Next.js / TypeScript / Flutter-first project.** Ignore any Next.js, TypeScript, InsForge, Adzuna, or Browserbase references from older templates — they do not apply here.
+A third client, **`smartprep-mobile/`** (Flutter, Android only), uses the same REST API — see `smartprep-mobile/README.md`.
 
-**Status: all three milestones are built (web app 100%).** Remaining optional work is the Flutter mobile app (feature 16) — do not scaffold it until the user explicitly asks. Deployment steps live in `DEPLOYMENT.md`.
+**This is NOT a Next.js / TypeScript / Flutter-first project** (the web app is primary). Ignore any Next.js, TypeScript, InsForge, Adzuna, or Browserbase references from older templates — they do not apply here.
+
+**Status: all three milestones are built, plus the Android app (`smartprep-mobile/`, Flutter, feature 16).** Deployment steps live in `DEPLOYMENT.md`; the app is run with `run-mobile.ps1`.
 
 ---
 
@@ -50,7 +52,7 @@ Read in this exact order before any implementation:
 - **Update `progress-tracker.md` and `ui-registry.md` after every feature.**
 - **Before any third-party library** (VAPI, OpenAI, Mongoose, JWT/OAuth, shadcn, axios, Zustand) — load its installed skill first (if any), then read `library-docs.md` for the project-specific rules. Verify VAPI/OpenAI SDK surfaces against live docs before implementing.
 - **Stay in scope.** Build only what the current request requires; check `progress-tracker.md` for what exists.
-- **Run the tests before declaring anything done:** `npm test` in `interview-buddy-backend` (unit + API integration, needs MongoDB) and `npm run lint && npm test && npm run build` in `interview-buddy-frontend`.
+- **Run the tests before declaring anything done:** `npm test` in `interview-buddy-backend` (unit + API integration, needs MongoDB) and `npm run lint && npm test && npm run build` in `interview-buddy-frontend`, and `flutter analyze && flutter test` in `smartprep-mobile`.
 - **If the same problem persists after one corrective prompt — stop immediately and run `/recover`.**
 
 ---

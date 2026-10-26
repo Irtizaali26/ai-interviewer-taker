@@ -285,11 +285,24 @@ Database changes (Mongoose, backward compatible — old documents still load):
 
 ---
 
+## 9c. Android app
+
+The Android app (`smartprep-mobile/`) has every website feature, including the live voice interview, and uses the same account and data.
+
+1. Start the backend (`start-dev.bat`).
+2. Phone on the same Wi-Fi as the PC, USB debugging on, connected by USB.
+3. `.\run-mobile.ps1` from the project folder (or VS Code task *SmartPrep: mobile app (phone)*); `.\run-mobile.ps1 -Release` builds an installable APK.
+4. Log in with email + password. If the PC's IP changes, use the **server icon** on the login screen.
+
+Details: `smartprep-mobile/README.md`.
+
+---
+
 ## 10. Known limitations
 
-1. **Flutter mobile app** not started (deferred by choice).
+1. **Android only** — no iOS build (needs a Mac). Google/GitHub sign-in on the phone needs the deployed HTTPS backend.
 2. **Not deployed yet** — everything needed is in `DEPLOYMENT.md`, but it needs your own Vercel / Render / MongoDB Atlas / Hugging Face accounts.
-3. **Audio replay depends on VAPI**: the recording is copied within a minute of the call ending. Sessions recorded before this release replay as text only (with estimated timings). VAPI keeps call history for 14 days on the current plan.
+3. **Audio replay depends on VAPI's recording storage.** The backend copies each call's recording link and exact timestamps within a minute. On the current VAPI account the recordings are written to a **private Cloudflare R2 bucket**, so the links return HTTP 400 and replay falls back to the timestamped text timeline. To get audio, make the bucket publicly readable (or give it a public custom domain) or remove the custom storage provider in the VAPI dashboard. Sessions from before replay existed replay with estimated timings.
 4. **Non-Database subjects have no reference answers** — they are graded by Gemini (key points + relevance + grade); without Gemini they fall back to heuristic scoring.
 5. **Fluency pace is an estimate** from transcript timing (it includes thinking pauses).
 6. **Scores are calibrated on a synthetic dataset**; validating with real candidates' answers would strengthen them.

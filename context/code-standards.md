@@ -267,4 +267,6 @@ Never add a package without a clear reason. Before installing, ask: does shadcn/
 
 Backend tests use Node's built-in `node:test` runner (no extra dependency).
 
+**Approved — Android app (`smartprep-mobile/`, Dart):** `flutter_riverpod` (state), `go_router` (routing), `dio` (HTTP, only in `features/*/data/`), `flutter_secure_storage` (token), `shared_preferences` (settings), `google_fonts` (Inter / JetBrains Mono), `fl_chart` (charts), `just_audio` (replay audio), `daily_flutter` + `permission_handler` (voice calls), `re_editor` + `re_highlight` (code editor), `flutter_web_auth_2` (OAuth deep link), `intl` (dates); dev: `flutter_launcher_icons`. Dart follows the same rules: one widget per file where practical, screens never call HTTP, enums only from `core/config/constants.dart`, colours only from `AppColors` / `AppPalette`.
+
 Do not install anything outside these lists without updating this file first. Analytics/Web-Dev-model tooling (Python/NLTK/FastAPI) is a **separate service**, not an npm dependency.

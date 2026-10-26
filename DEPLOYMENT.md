@@ -163,6 +163,22 @@ If something fails, `API_URL/api/health` and Render's **Logs** tab are the first
 
 ---
 
+## 8. Android app
+
+After the API is live, build the app against it — no other changes are needed:
+
+```powershell
+.\run-mobile.ps1 -Release -ApiUrl https://smartprep-api.onrender.com/api
+```
+
+Install `smartprep-mobile/build/app/outputs/flutter-apk/app-release.apk` on the phone. Google/GitHub sign-in works on the phone once the API is on HTTPS: the backend sends the app back to `smartprep://oauth` (set `MOBILE_OAUTH_REDIRECT` only if you change the app's scheme).
+
+## 9. Audio for session replay (optional)
+
+Replay always works with the transcript timeline. For **audio**, VAPI's recording links must be publicly readable. If your VAPI account stores recordings in your own Cloudflare R2 bucket (URLs like `https://<account>.r2.cloudflarestorage.com/...`), either enable public access / a custom domain on that bucket, or remove the custom storage provider so VAPI uses its default storage. No code change is needed.
+
+---
+
 ## Alternative: one machine with Docker
 
 On any VPS with Docker (or locally), the whole stack runs from the project root:

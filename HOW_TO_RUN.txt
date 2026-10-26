@@ -54,6 +54,18 @@ TEST THE MODEL INTEGRATION
 9. History (top menu): filter, page through and delete sessions.
    Dashboard: score trend chart, progress by subject, weekly activity.
 
+ANDROID APP (smartprep-mobile)
+------------------------------
+Needs: Flutter SDK, Android phone with USB debugging (or the emulator).
+1. Start the backend (start-dev.bat).
+2. Phone on the SAME Wi-Fi as the PC, connected by USB.
+3. From the project folder:   .un-mobile.ps1
+   (emulator:  .un-mobile.ps1 -Emulator   |   installable APK:  .un-mobile.ps1 -Release)
+   VS Code: Terminal > Run Task > "SmartPrep: mobile app (phone)".
+4. Allow Node.js through Windows Firewall if asked.
+5. Log in with email + password (Google/GitHub on the phone needs the deployed backend).
+If the PC's IP changes: login screen > server icon (top right) > enter 192.168.x.x:5000 > Test > Save.
+
 AUTOMATED TESTS
 ---------------
 Backend (MongoDB must be running; uses a separate "smartprep_test" database):
@@ -64,6 +76,10 @@ Frontend:
      npm run lint
      npm test                 (11 tests)
      npm run build
+Android app:
+     cd smartprep-mobile
+     flutter analyze
+     flutter test             (unit + full-app widget tests)
 
 DEPLOYING
 ---------
