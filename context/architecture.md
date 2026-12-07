@@ -1,6 +1,6 @@
 # Architecture
 
-SmartPrep is two separate applications that talk only over a REST API: a **Vite + React SPA** (`interview-buddy-frontend`) and a **Node + Express + Mongoose API** (`interview-buddy-backend`). There is no fullstack framework, no SSR, and no shared runtime. Keep the boundary between them strict.
+SmartPrep's main clients are two separate applications that talk only over a REST API (a third, the Android app in `smartprep-mobile/`, uses the same API — see the section at the end): a **Vite + React SPA** (`interview-buddy-frontend`) and a **Node + Express + Mongoose API** (`interview-buddy-backend`). There is no fullstack framework, no SSR, and no shared runtime. Keep the boundary between them strict.
 
 ---
 
@@ -49,6 +49,9 @@ interview-buddy-frontend/
     │   ├── InterviewSetup.jsx     → interview type + persona selection (30%)
     │   ├── Interview.jsx          → live VAPI voice session
     │   ├── Report.jsx             → Report Card
+    │   ├── History.jsx            → all sessions: filters, pagination, delete (100%)
+    │   ├── Replay.jsx             → audio/transcript replay with synced highlighting (100%)
+    │   ├── NotFound.jsx
     │   └── Profile.jsx
     │
     ├── components/
@@ -56,7 +59,10 @@ interview-buddy-frontend/
     │   ├── layout/                → Navbar, Footer, ProtectedRoute, AppShell
     │   ├── auth/                  → LoginForm, RegisterForm, OAuthButtons
     │   ├── interview/             → TypePicker, PersonaPicker, VoiceOrb, LiveTranscript, CodingPanel
-    │   ├── dashboard/             → StatsBar, SessionList, ProgressChart
+    │   ├── dashboard/             → SessionList, ScoreTrendChart, ActivityChart, TypeProgress, FocusAreas, chartTheme.js
+    │   ├── history/               → HistoryRow
+    │   ├── replay/                → ReplayTimeline, ReplayTranscript
+    │   ├── report/                → ScoreGauge, ScoreBar
     │   └── profile/               → ProfileForm
     │
     ├── api/                       → API SERVICE LAYER (clean, isolated) — see "API Layer" below
@@ -64,7 +70,8 @@ interview-buddy-frontend/
     │   ├── auth.api.js            → register, login, oauth, me, logout
     │   ├── profile.api.js         → getProfile, updateProfile
     │   ├── interview.api.js       → createSession, getSession, saveTranscript, endSession
-    │   └── report.api.js          → getReport, listReports
+    │   ├── report.api.js          → getReport, regenerateReport
+    │   └── progress.api.js        → getProgress
     │
     ├── store/                     → Zustand stores (one per domain)
     │   ├── useAuthStore.js        → user, token, login/logout actions
@@ -132,9 +139,17 @@ interview-buddy-backend/
     ├── services/                  → business logic; the only layer that touches models + 3rd-party APIs
     │   ├── auth.service.js
     │   ├── profile.service.js
-    │   ├── interview.service.js
-    │   ├── vapi.service.js        → VAPI server-side calls (session config, transcript fetch)
-    │   └── scoring.service.js     → (later) calls Python analytics / Web Dev model
+    │   ├── interview.service.js   → sessions; routes DBMS question planning to the model service
+    │   ├── subjectModel.service.js→ HTTP client for the FastAPI model service (fine-tuned FLAN-T5 + scoring)
+    │   ├── gemini.service.js      → shared Gemini client (JSON schema output, model fallback chain)
+    │   ├── segmentation.service.js→ transcript → clean question/answer pairs (Gemini labels + code fallback)
+    │   ├── answerGrading.service.js→ Gemini grading for open interview types (relevance, key points, grade)
+    │   ├── scoring.service.js     → segment → score (DBMS: model service; others: Gemini, then model service) → ReportCard
+    │   ├── code.service.js        → coding workspace review (Gemini, offline fallback)
+    │   ├── sessionAccess.service.js → findOwnedSession (404 for missing or foreign ids)
+    │   ├── vapi.service.js        → VAPI server API: recording + timestamps after a call (private key)
+    │   ├── replay.service.js      → replay timeline: VAPI capture (retries) / browser timings / estimate
+    │   └── progress.service.js    → loads sessions + reports for the dashboard analytics
     │
     ├── middleware/
     │   ├── auth.middleware.js     → verify JWT, attach req.user
@@ -146,7 +161,14 @@ interview-buddy-backend/
     ├── utils/
     │   ├── asyncHandler.js        → wraps async controllers, forwards errors to error middleware
     │   ├── ApiError.js            → typed error with statusCode
-    │   └── token.js               → sign/verify JWT helpers
+    │   ├── token.js               → sign/verify JWT helpers
+    │   ├── textScoring.js         → built-in fallback scorer + text helpers
+    │   ├── interviewDomains.js    → per-type interview scope text shared by LLM prompts
+    │   ├── answerGrading.js       → grading prompt, schema, validation, metric composition (pure)
+    │   ├── segmentationPrompt.js  → segmentation prompt + response schema (pure)
+    │   ├── transcriptSegmentation.js → turn rebuild, label validation, pair assembly, code fallbacks (pure)
+    │   ├── replayTimeline.js      → VAPI messages / browser turns / transcript → replay turns (pure)
+    │   └── progressStats.js       → computeProgress: totals, timeline, per-type, activity, streak (pure)
     └── constants/
         └── index.js               → enums: INTERVIEW_TYPES, PERSONAS, SESSION_STATUS, ROLES
 ```
@@ -259,7 +281,12 @@ interview.service.getNextQuestion(transcript, domain, difficulty):
 
 ### Scoring → Report Card (later phase)
 ```
-Session ends  →  scoring.service parses transcript
+Session ends  →  segmentation.service splits the transcript into question/answer pairs
+                 (Gemini labels turn numbers → code validates → pairs rebuilt from original text;
+                  fallback: plan markers for DBMS, rules for open interviews)
+        →  scoring.service scores the pairs:
+             Database → model service (fine-tuned grade + NLP metrics)
+             others   → Gemini (key points + relevance + grade → same metrics), else model service rules
         →  keywordScore  (NLTK frequency vs domain corpus)
         →  relevanceScore (cosine similarity: answer embedding vs ideal-answer benchmark)
         →  fluencyScore   (speech-rate + filler-word frequency)
@@ -268,6 +295,19 @@ Session ends  →  scoring.service parses transcript
 ```
 
 ---
+
+### Progress, History and Replay (100%)
+```
+Dashboard  →  GET /api/progress  →  progress.service (sessions + reports + summed answer time)
+                                 →  utils/progressStats.computeProgress → totals, timeline, byType, activity, weak areas
+History    →  GET /api/interviews?type=&status=&sort=&page=&limit=   (validateQuery)
+           →  DELETE /api/interviews/:id  (cascades transcripts, report, code)
+Call ends  →  POST /:id/transcript { entries, turns, durationSec }  → session.replay (source "client")
+           →  POST /:id/end  → scoring (background) + replay.captureAfterCall (8/20/60 s)
+                             → vapi.service GET /call/:id → session.replay (source "vapi": recording + exact timestamps)
+Replay     →  GET /api/interviews/:id/replay → stored replay, else estimated from Transcript pairs
+           →  useReplayPlayback (audio or virtual clock) + activeTurnIndex → synced highlight
+```
 
 ## MongoDB Schema (Mongoose)
 
@@ -290,12 +330,15 @@ Collections mirror the SDD ER diagram. All `_id`s are Mongo ObjectIds; foreign k
 | Field | Type | Notes |
 | ----- | ---- | ----- |
 | user | ObjectId → User | required, indexed |
-| type | String | enum: `hr` \| `python` \| `system_design` \| `web_development` |
+| type | String | enum: `hr` \| `python` \| `system_design` \| `web_development` \| `database` |
 | persona | String | enum: `strict` \| `friendly` \| `technical` |
 | status | String | enum: `created` \| `in_progress` \| `completed` \| `interrupted`; default `created` |
 | vapiCallId | String | id returned by VAPI for the call |
 | startTime | Date | |
 | endTime | Date | |
+| difficulty | String | enum: `easy` \| `medium` \| `hard` |
+| questionPlan | Array | planned DBMS questions (subject model) |
+| replay | Object | `{ source: vapi\|client\|estimated, recordingUrl, durationSec, turns: [{ role, text, startSec, endSec }], capturedAt }` |
 | timestamps | — | |
 
 ### `Transcript`
@@ -456,3 +499,37 @@ Rules the AI agent must never violate:
 - Web Development track question generation/scoring routes to the fine-tuned model; all other domains route to GPT-4o. This branch lives in `interview.service`, nowhere else.
 - Enums (interview types, personas, statuses, roles) are defined once in `src/constants/` (backend) and `src/config/constants.js` (frontend) — never inline string literals.
 - Do not scaffold Flutter/mobile unless explicitly requested — it is a later/optional deliverable.
+
+---
+
+## Android App (smartprep-mobile)
+
+Flutter (Dart), Android only. A pure API client — no database access, no secrets beyond the VAPI **public** key.
+
+```
+smartprep-mobile/lib/
+├── main.dart                 ProviderScope (retry disabled) + MaterialApp.router
+├── core/
+│   ├── api/                  ApiClient (dio): base URL from settings, JWT header, {success,data} unwrap, ApiException, 401 → logout
+│   ├── config/               env.dart (--dart-define API_URL / VAPI_PUBLIC_KEY), constants.dart (mirror of the web), interview_meta.dart
+│   ├── router/               go_router: auth redirect (restoring → splash, logged out → login), StatefulShellRoute bottom nav
+│   ├── storage/              token_storage (flutter_secure_storage), settings_storage (server URL, theme)
+│   ├── theme/                AppColors (oklch tokens → hex), AppPalette (light/dark), AppTheme
+│   └── widgets/              AppCard, ScoreBar/Gauge, pills, states, BrandAppBar
+└── features/<auth|dashboard|interview|report|history|replay|profile>/
+    ├── data/                 models + *_api.dart (the only HTTP callers)
+    ├── providers/            Riverpod 3 Notifiers / FutureProviders
+    ├── services/             pure logic (assistant_config, transcript_mapper, replay_math, voice_client)
+    └── screens/ widgets/
+```
+
+| Concern | Website | Android |
+|---|---|---|
+| State | Zustand | Riverpod 3 |
+| HTTP | axios `src/api/` | dio `features/*/data/*_api.dart` |
+| Routing | React Router | go_router |
+| Charts | Recharts | fl_chart |
+| Code editor | react-simple-code-editor + Prism | re_editor + re_highlight |
+| Voice | `@vapi-ai/web` | own `VoiceCall` on `daily_flutter` (VAPI web-call protocol) |
+| Token | sessionStorage | flutter_secure_storage |
+| OAuth return | `/oauth/callback?token=` | `smartprep://oauth?token=` (backend `?client=mobile`) |

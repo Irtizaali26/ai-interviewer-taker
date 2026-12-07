@@ -1,0 +1,50 @@
+# Render Blueprint for the SmartPrep API (Express).
+# Render dashboard → New → Blueprint → pick this repo. Secrets marked
+# `sync: false` are entered in the dashboard (never committed).
+# The web app goes on Vercel and the model service on a Hugging Face
+# Space — see DEPLOYMENT.md.
+services:
+  - type: web
+    name: smartprep-api
+    runtime: node
+    rootDir: interview-buddy-backend
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: node src/server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: MONGODB_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: OAUTH_CALLBACK_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: VAPI_PRIVATE_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.6-flash
+      - key: MODEL_SERVICE_URL
+        sync: false
+      - key: MODEL_SERVICE_API_KEY
+        sync: false
+      - key: MODEL_SERVICE_TIMEOUT_MS
+        value: "90000"

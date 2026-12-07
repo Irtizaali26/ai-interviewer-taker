@@ -1,0 +1,88 @@
+# Continuous integration: every push / pull request runs the backend unit +
+# API integration tests (against a real MongoDB), the frontend lint + unit
+# tests + production build, and an import check of the model service.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: interview-buddy-backend
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: interview-buddy-backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017/smartprep_test
+          MONGODB_URI: mongodb://127.0.0.1:27017/smartprep_test
+          JWT_SECRET: ci-secret
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: interview-buddy-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: interview-buddy-frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_API_URL: https://example.invalid/api
+
+  model-service:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: smartprep-model-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.2" && pip install -r requirements.txt
+      - name: Service starts and serves the question bank (model disabled)
+        env:
+          MODEL_ENABLED: "false"
+        run: |
+          python -m uvicorn app.main:app --port 8000 &
+          for i in $(seq 1 30); do curl -sf localhost:8000/health && break; sleep 1; done
+          curl -sf localhost:8000/health | grep -q '"questionBank":1793'
+          curl -sf -X POST localhost:8000/questions -H 'Content-Type: application/json' -d '{"subject":"database","count":3}' | grep -q question
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: smartprep-mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.6"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test

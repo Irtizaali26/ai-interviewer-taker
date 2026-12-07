@@ -1,0 +1,16 @@
+# Secrets
+.env
+.env.*
+!.env.example
+.mcp.json
+
+# Large model weights + training dataset (keep local / use Git LFS or releases)
+smart_prep_Model/
+
+# Dependencies and caches
+node_modules/
+__pycache__/
+venv/
+.venv/
+
+project-details

@@ -1,28 +1,91 @@
-import { Button } from '@/components/ui/button'
+import { lazy } from "react"
+import { BrowserRouter, Routes, Route, useParams } from "react-router-dom"
+
+import { AppShell } from "@/components/layout/AppShell"
+import { ProtectedRoute } from "@/components/layout/ProtectedRoute"
+import { ROUTES } from "@/config/constants"
+
+import Landing from "@/pages/Landing"
+import Login from "@/pages/Login"
+import Register from "@/pages/Register"
+import OAuthCallback from "@/pages/OAuthCallback"
+import NotFound from "@/pages/NotFound"
+
+// Signed-in pages are split into their own chunks: charts (recharts) and the
+// voice SDK only download when a page that needs them is opened.
+const Dashboard = lazy(() => import("@/pages/Dashboard"))
+const InterviewSetup = lazy(() => import("@/pages/InterviewSetup"))
+const Interview = lazy(() => import("@/pages/Interview"))
+const Report = lazy(() => import("@/pages/Report"))
+const Replay = lazy(() => import("@/pages/Replay"))
+const History = lazy(() => import("@/pages/History"))
+const Profile = lazy(() => import("@/pages/Profile"))
+
+// Forces a full remount of Interview whenever the session id changes, since
+// the route pattern is otherwise reused across id-to-id navigation and would
+// leak stale local/store state from the previous session into the new page.
+const InterviewRoute = () => {
+  const { id } = useParams()
+  return <Interview key={id} />
+}
 
 const App = () => {
   return (
-    <main className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 px-6 py-16 text-white sm:px-8 lg:px-12">
-      <section className="mx-auto flex max-w-5xl flex-col items-start gap-8 rounded-3xl border border-white/10 bg-white/10 p-8 shadow-2xl shadow-black/20 backdrop-blur md:p-12">
-        <div className="inline-flex items-center rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-sm font-medium text-cyan-200">
-          Tailwind + shadcn is live
-        </div>
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path={ROUTES.LANDING}
+          element={
+            <AppShell>
+              <Landing />
+            </AppShell>
+          }
+        />
+        <Route
+          path={ROUTES.LOGIN}
+          element={
+            <AppShell>
+              <Login />
+            </AppShell>
+          }
+        />
+        <Route
+          path={ROUTES.REGISTER}
+          element={
+            <AppShell>
+              <Register />
+            </AppShell>
+          }
+        />
+        <Route
+          path={ROUTES.OAUTH_CALLBACK}
+          element={
+            <AppShell>
+              <OAuthCallback />
+            </AppShell>
+          }
+        />
 
-        <div className="space-y-4">
-          <h1 className="max-w-3xl text-4xl font-semibold tracking-tight sm:text-5xl">
-            Practice interviews with a polished, modern experience.
-          </h1>
-          <p className="max-w-2xl text-lg text-slate-300 sm:text-xl">
-            This starter screen shows off Tailwind utility styling and a shadcn button component in one place.
-          </p>
-        </div>
+        <Route element={<ProtectedRoute />}>
+          <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
+          <Route path={ROUTES.INTERVIEW_SETUP} element={<InterviewSetup />} />
+          <Route path={ROUTES.INTERVIEW} element={<InterviewRoute />} />
+          <Route path={ROUTES.REPORT} element={<Report />} />
+          <Route path={ROUTES.REPLAY} element={<Replay />} />
+          <Route path={ROUTES.HISTORY} element={<History />} />
+          <Route path={ROUTES.PROFILE} element={<Profile />} />
+        </Route>
 
-        <div className="flex flex-wrap gap-3">
-          <Button>Start Practicing</Button>
-          <Button variant="outline">View Demo</Button>
-        </div>
-      </section>
-    </main>
+        <Route
+          path="*"
+          element={
+            <AppShell>
+              <NotFound />
+            </AppShell>
+          }
+        />
+      </Routes>
+    </BrowserRouter>
   )
 }
 

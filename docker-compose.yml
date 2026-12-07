@@ -1,0 +1,61 @@
+# Full SmartPrep stack on one machine: MongoDB + model service + API + web app.
+#   1. Fill interview-buddy-backend/.env (copy .env.example) — secrets live there.
+#   2. docker compose up --build
+#   3. Open http://localhost:8080
+# The fine-tuned weights are mounted from ./smart_prep_Model (not in git).
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  model:
+    build: ./smartprep-model-service
+    restart: unless-stopped
+    environment:
+      PORT: "8000"
+      MODEL_DIR: /models/smart_prep_Model
+      API_KEY: ${MODEL_SERVICE_API_KEY:-compose-model-key}
+    volumes:
+      - ./smart_prep_Model:/models/smart_prep_Model:ro
+    ports:
+      - "8000:8000"
+
+  api:
+    build: ./interview-buddy-backend
+    restart: unless-stopped
+    env_file: ./interview-buddy-backend/.env
+    environment:
+      NODE_ENV: production
+      PORT: "5000"
+      MONGODB_URI: mongodb://mongo:27017/smartprep
+      MODEL_SERVICE_URL: http://model:8000
+      MODEL_SERVICE_API_KEY: ${MODEL_SERVICE_API_KEY:-compose-model-key}
+      CLIENT_ORIGIN: http://localhost:8080
+      OAUTH_CALLBACK_URL: http://localhost:5000/api/auth
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "5000:5000"
+
+  web:
+    build:
+      context: ./interview-buddy-frontend
+      args:
+        VITE_API_URL: http://localhost:5000/api
+        VITE_VAPI_PUBLIC_KEY: ${VITE_VAPI_PUBLIC_KEY:-}
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+
+volumes:
+  mongo-data:

@@ -11,11 +11,13 @@ SmartPrep is **two separate applications** that communicate only over a REST API
 - **`interview-buddy-frontend/`** — React 19 + Vite SPA in **JavaScript (JSX)**. Tailwind v4 + shadcn/ui, Zustand for client state, and a dedicated `src/api/` axios service layer for all HTTP.
 - **`interview-buddy-backend/`** — Node + Express in **JavaScript (ESM)** with Mongoose + MongoDB. Modular layering: `routes → controllers → services → models`. JWT + OAuth 2.0 auth.
 
-Voice interviews run through **VAPI** (STT → LLM(GPT-4o) → TTS). The Web Development track is backed by a **fine-tuned model on a separate FastAPI service** (later phase).
+Voice interviews run through **VAPI** (STT → LLM(GPT-4o) → TTS). The **Database (DBMS)** track is backed by a **fine-tuned FLAN-T5 on a separate FastAPI service** (`smartprep-model-service/`); Gemini segments transcripts, grades open interview types and reviews code.
 
-**This is NOT a Next.js / TypeScript / Flutter-first project.** Ignore any Next.js, TypeScript, InsForge, Adzuna, or Browserbase references from older templates — they do not apply here.
+A third client, **`smartprep-mobile/`** (Flutter, Android only), uses the same REST API — see `smartprep-mobile/README.md`.
 
-**Current priority is the 30% milestone (Phase 1).** Do not start Phase 2/3 work until Phase 1 is complete and reviewed. Do not scaffold the Flutter mobile app — it is a later/optional deliverable.
+**This is NOT a Next.js / TypeScript / Flutter-first project** (the web app is primary). Ignore any Next.js, TypeScript, InsForge, Adzuna, or Browserbase references from older templates — they do not apply here.
+
+**Status: all three milestones are built, plus the Android app (`smartprep-mobile/`, Flutter, feature 16).** Deployment steps live in `DEPLOYMENT.md`; the app is run with `run-mobile.ps1`.
 
 ---
 
@@ -44,12 +46,13 @@ Read in this exact order before any implementation:
 - **Backend layering is one-directional:** `routes → controllers → services → models`. Controllers never import models directly; models hold no business logic.
 - **Every API response is the envelope** `{ success, data?, error? }`. Every async controller is wrapped so errors reach the central error middleware.
 - **Scope every user query to `req.user.id`.** Never return another user's data.
-- **Secrets are backend-only.** Only `VITE_`-prefixed, non-secret values ever reach the browser. The VAPI *private* key and `OPENAI_API_KEY` never leave the backend.
+- **Secrets are backend-only.** Only `VITE_`-prefixed, non-secret values ever reach the browser. The VAPI *private* key and `GEMINI_API_KEY` never leave the backend.
 - **Never use hardcoded hex/oklch values or raw Tailwind color classes.** Use the semantic tokens from `ui-tokens.md`. The single brand accent is `--primary` (blue). Font is Inter — never a system fallback.
 - **Enums live once** in `constants/` (backend) and `config/constants.js` (frontend) — never inline string literals.
 - **Update `progress-tracker.md` and `ui-registry.md` after every feature.**
 - **Before any third-party library** (VAPI, OpenAI, Mongoose, JWT/OAuth, shadcn, axios, Zustand) — load its installed skill first (if any), then read `library-docs.md` for the project-specific rules. Verify VAPI/OpenAI SDK surfaces against live docs before implementing.
-- **Stay in scope.** Build only what the current feature (30% first) requires. Never pull later-phase work forward unless asked.
+- **Stay in scope.** Build only what the current request requires; check `progress-tracker.md` for what exists.
+- **Run the tests before declaring anything done:** `npm test` in `interview-buddy-backend` (unit + API integration, needs MongoDB) and `npm run lint && npm test && npm run build` in `interview-buddy-frontend`, and `flutter analyze && flutter test` in `smartprep-mobile`.
 - **If the same problem persists after one corrective prompt — stop immediately and run `/recover`.**
 
 ---

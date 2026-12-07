@@ -37,12 +37,15 @@ This is the current, correct stack. It supersedes any Next.js / TypeScript / Flu
 | Auth | JWT (email/password) + OAuth 2.0 (Google/GitHub) |
 | Voice AI | VAPI SDK (STT: Deepgram → LLM: GPT-4o → TTS: ElevenLabs) |
 | LLM | OpenAI GPT-4o |
-| Analytics/Scoring | Python NLP (NLTK keyword + embedding similarity) — later phase |
-| Web Dev subject model | Fine-tuned model served via FastAPI (Python) — later phase |
+| Analytics/Scoring | Python NLP (NLTK keyword + TF-IDF similarity + fluency) + Gemini grading for open types |
+| Subject model | Fine-tuned FLAN-T5 for **Database (DBMS)** served via FastAPI (Python) |
+| Charts / editor | Recharts; react-simple-code-editor + Prism |
+| Tests / CI | node:test (backend unit + API integration), Vitest (frontend), GitHub Actions |
+| Hosting | Vercel (web), Render (API), MongoDB Atlas, Hugging Face Space (model service) — see `DEPLOYMENT.md` |
 
 The frontend and backend are **two separate applications** in two separate folders. They communicate only over the REST API. There is no server-side rendering and no fullstack framework — the frontend is a Vite SPA, the backend is a standalone Express API.
 
-> **Mobile note:** The proposal mentions a Flutter mobile app (Module 8). It is a *later-phase / optional* deliverable and is **not** part of the current React-web-first plan. Do not scaffold Flutter unless explicitly asked.
+> **Mobile note:** The Flutter mobile app (Module 8) was built after the web app, **Android only**, in `smartprep-mobile/`. It talks to the same REST API; see `smartprep-mobile/README.md`.
 
 ---
 
@@ -146,10 +149,10 @@ Top navbar only. No sidebar. Items: **Dashboard · New Interview · Profile**. F
 - Analytics & Scoring Engine — NLTK keyword + semantic similarity (Module 5).
 - React frontend build-out + user dashboard.
 
-### 100% Milestone
-- Dashboard & progress tracking polish + replay (Module 6).
-- Mobile app (Flutter, optional) (Module 8).
-- Integration testing, deployment, final report.
+### 100% Milestone — ✅ built (web)
+- ✅ Dashboard & progress tracking + History + Replay (Module 6).
+- ✅ Mobile app (Flutter, **Android**) (Module 8) — `smartprep-mobile/`, all website features incl. the live voice interview.
+- ✅ Integration testing (57 automated tests + CI), deployment setup (`DEPLOYMENT.md`), final report chapters 5–7.
 
 ---
 
