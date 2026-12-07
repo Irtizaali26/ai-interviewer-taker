@@ -8,12 +8,16 @@
 class Env {
   const Env._();
 
-  /// Default backend address. 10.0.2.2 is the Android emulator's alias for
-  /// the development PC; on a real phone use the PC's Wi-Fi IP instead.
-  static const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:5000/api');
+  /// Default backend address: the development PC's Wi-Fi IP, so a plain
+  /// `flutter run` works on a real phone. The emulator needs 10.0.2.2 instead
+  /// (run-mobile.ps1 -Emulator passes it).
+  static const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://192.168.1.9:5000/api');
 
   /// VAPI public key (safe to ship in the app — it can only start calls).
-  static const vapiPublicKey = String.fromEnvironment('VAPI_PUBLIC_KEY');
+  static const vapiPublicKey = String.fromEnvironment(
+    'VAPI_PUBLIC_KEY',
+    defaultValue: 'e8cff8b3-a2ce-4c01-9402-604b787c45cc',
+  );
 
   static const vapiApiUrl = 'https://api.vapi.ai';
 
