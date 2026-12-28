@@ -47,3 +47,29 @@ export const getCallArtifact = async (callId) => {
     return null;
   }
 };
+
+/**
+ * A playable link to the call's recording, or null when unavailable.
+ *
+ * The artifact's recording URL points into VAPI's private storage, so a
+ * browser or phone gets 400 on it. VAPI's authenticated download endpoint
+ * answers with a 302 to a presigned copy of the same file (valid ~30 min),
+ * which the Replay page can play directly. Fetched fresh per replay request,
+ * never stored.
+ * @returns {Promise<string|null>}
+ */
+export const getRecordingLink = async (callId) => {
+  if (!isConfigured() || !callId) return null;
+  try {
+    const res = await http.get(`/call/${encodeURIComponent(callId)}/mono-recording`, {
+      headers: { Authorization: `Bearer ${config.vapi.privateKey}` },
+      maxRedirects: 0,
+      validateStatus: (status) => status >= 300 && status < 400,
+    });
+    return res.headers.location || null;
+  } catch (err) {
+    const reason = err.response?.status || err.code || err.message;
+    console.warn(`[vapi] recording link for ${callId} failed (${reason}) — replay plays without audio.`);
+    return null;
+  }
+};

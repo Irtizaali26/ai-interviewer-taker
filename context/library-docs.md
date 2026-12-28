@@ -362,6 +362,7 @@ The fine-tuned FLAN-T5 + NLP scoring engine is a **separate Python/FastAPI servi
 - The account's plan keeps **14 days** of call history (`VAPI_HISTORY_DAYS`); older calls return 400. Capture at call end (`replay.service.captureAfterCall`, retries at 8/20/60 s) and never rely on fetching later.
 - Failures return `null` — replay then uses the browser-captured timeline.
 - Recording must be enabled per call in the assistant config (`artifactPlan.recordingEnabled`).
+- The `combinedUrl` lives in VAPI's **private** storage: players get HTTP 400 on it. `GET /call/:id/mono-recording` (private key) answers **302** to a presigned mp3 link valid ~30 min. `getReplay` fetches that link fresh on every request (`vapi.getRecordingLink`, never stored); outside the history window `recordingUrl` is `null` and replay runs text-only.
 - `vapi.send({ type: "add-message", message: { role: "system", content }, triggerResponseEnabled: true })` injects context into a live call (used for spoken code-review feedback).
 
 ---

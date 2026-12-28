@@ -1,4 +1,4 @@
-SMARTPREP - HOW TO RUN
+pSMARTPREP - HOW TO RUN
 ======================
 All commands are run from the "project" folder unless a "cd" is shown.
 

@@ -102,9 +102,20 @@ export const getReplay = async (userId, sessionId) => {
 
   let replay;
   if (session.replay?.turns?.length) {
+    // The stored URL is in VAPI's private storage (400 for players); swap it
+    // for a fresh presigned link. Past the history window VAPI has deleted
+    // the call, so the replay runs as text only.
+    let recordingUrl = null;
+    if (
+      session.replay.recordingUrl &&
+      session.vapiCallId &&
+      vapi.isWithinHistoryWindow(session.endTime ?? session.createdAt)
+    ) {
+      recordingUrl = await vapi.getRecordingLink(session.vapiCallId);
+    }
     replay = {
       source: session.replay.source,
-      recordingUrl: session.replay.recordingUrl ?? null,
+      recordingUrl,
       durationSec: timelineDuration(session.replay.turns, session.replay.durationSec),
       turns: session.replay.turns,
     };

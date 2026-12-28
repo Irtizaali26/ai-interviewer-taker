@@ -8,10 +8,15 @@ import { register } from "@/api/auth.api"
 import { useAuthStore } from "@/store/useAuthStore"
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// Letters only, with single spaces, hyphens or apostrophes between parts.
+const NAME_RE = /^\p{L}+(?:[ '-]\p{L}+)*$/u
 
 /** Mirrors validators/auth.validator.js on the backend so the user sees the error before submitting. */
 const validate = ({ name, email, password }) => {
-  if (name.trim().length < 2) return "Name must be at least 2 characters."
+  const trimmedName = name.trim()
+  if (trimmedName.length < 2) return "Name must be at least 2 characters."
+  if (trimmedName.length > 50) return "Name must be at most 50 characters."
+  if (!NAME_RE.test(trimmedName)) return "Name can only contain letters, spaces, hyphens and apostrophes."
   if (!EMAIL_RE.test(email)) return "Invalid email address."
   if (password.length < 8) return "Password must be at least 8 characters."
   return ""

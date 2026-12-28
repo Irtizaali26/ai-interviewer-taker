@@ -18,10 +18,16 @@ import http from "node:http";
 
 // Fake VAPI API: GET /call/:id returns an ended call with a recording and
 // timestamped messages, mirroring the fields replay.service reads.
+// The artifact URL is private storage; /mono-recording 302s to a presigned copy.
 const FAKE_RECORDING = "https://storage.example/recordings/call-ok.mp3";
+const FAKE_SIGNED_RECORDING = "https://storage.example/recordings/call-ok.mp3?X-Amz-Signature=abc";
 const fakeVapi = http.createServer((req, res) => {
   if (req.headers.authorization !== "Bearer fake-vapi-key") {
     res.writeHead(401).end();
+    return;
+  }
+  if (req.url === "/call/call-ok/mono-recording") {
+    res.writeHead(302, { Location: FAKE_SIGNED_RECORDING }).end("Found");
     return;
   }
   if (req.url !== "/call/call-ok") {
@@ -297,7 +303,8 @@ describe("SmartPrep API (integration)", { skip: !available }, () => {
     res = await call("GET", `/interviews/${id}/replay`, { token: aliceToken });
     const { replay } = res.body.data;
     assert.equal(replay.source, "vapi");
-    assert.equal(replay.recordingUrl, FAKE_RECORDING);
+    // Players get the fresh presigned link, never the private artifact URL.
+    assert.equal(replay.recordingUrl, FAKE_SIGNED_RECORDING);
     assert.equal(replay.durationSec, 45);
     assert.deepEqual(
       replay.turns.map((t) => [t.role, t.startSec, t.endSec]),
