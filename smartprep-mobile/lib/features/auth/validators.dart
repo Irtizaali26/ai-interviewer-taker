@@ -31,8 +31,19 @@ String? validateEmail(String? value, {bool checkTypos = false}) {
   return null;
 }
 
-String? validateName(String? value) =>
-    (value ?? '').trim().length < 2 ? 'Name must be at least 2 characters.' : null;
+// Letters only, with single spaces, hyphens or apostrophes between parts
+// (e.g. "Mary-Jane O'Neil"). No digits or other symbols.
+final _namePattern = RegExp(r"^\p{L}+(?:[ '\-]\p{L}+)*$", unicode: true);
+
+String? validateName(String? value) {
+  final name = (value ?? '').trim();
+  if (name.length < 2) return 'Name must be at least 2 characters.';
+  if (name.length > 50) return 'Name must be at most 50 characters.';
+  if (!_namePattern.hasMatch(name)) {
+    return 'Name can only contain letters, spaces, hyphens and apostrophes.';
+  }
+  return null;
+}
 
 String? validateNewPassword(String? value) =>
     (value ?? '').length < 8 ? 'Password must be at least 8 characters.' : null;

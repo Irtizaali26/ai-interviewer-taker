@@ -29,8 +29,19 @@ const emailField = z
     message: `Did you mean ${email.split("@")[0]}@${TYPO_DOMAINS[email.split("@")[1]]}?`,
   }));
 
+// Letters only, with single spaces, hyphens or apostrophes between parts
+// (e.g. "Mary-Jane O'Neil"). No digits or other symbols.
+const NAME_RE = /^\p{L}+(?:[ '-]\p{L}+)*$/u;
+
+const nameField = z
+  .string()
+  .trim()
+  .min(2, "Name must be at least 2 characters.")
+  .max(50, "Name must be at most 50 characters.")
+  .regex(NAME_RE, "Name can only contain letters, spaces, hyphens and apostrophes.");
+
 export const registerSchema = z.object({
-  name: z.string().trim().min(2, "Name must be at least 2 characters."),
+  name: nameField,
   email: emailField,
   password: z.string().min(8, "Password must be at least 8 characters."),
 });

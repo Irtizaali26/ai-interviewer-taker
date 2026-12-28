@@ -116,6 +116,13 @@ void main() {
       expect(validateEmail('ali@gmial.com', checkTypos: true), 'Did you mean ali@gmail.com?');
       expect(validateName('A'), isNotNull);
       expect(validateName('Ali'), isNull);
+      expect(validateName("Mary-Jane O'Neil"), isNull);
+      expect(validateName('12345'), isNotNull);
+      expect(validateName('Ali123'), isNotNull);
+      expect(validateName('Ali@Khan'), isNotNull);
+      expect(validateName('Ali  Khan'), isNotNull);
+      expect(validateName('-Ali'), isNotNull);
+      expect(validateName('A' * 51), isNotNull);
       expect(validateNewPassword('short'), isNotNull);
       expect(validateNewPassword('long enough'), isNull);
       expect(validatePassword(''), isNotNull);
